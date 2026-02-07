@@ -29,3 +29,8 @@ build/
 
 frontend/src-tauri/binaries/
 *.exe
+
+
+# Google secrets
+client_secret_*.json
+backend/subgraphs/client_secret_*.json
