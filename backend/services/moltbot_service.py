@@ -5,6 +5,7 @@ Manages Moltbot as a subprocess for browser automation
 
 import subprocess
 import os
+import sys
 import time
 import requests
 from typing import Optional
@@ -35,13 +36,16 @@ class MoltbotService:
             print(f"Launching Moltbot on port {self.port}...")
             # Try to start Moltbot
             # Using npx ensures it finds the local node_modules install
+            server_script = os.path.join(os.path.dirname(__file__), "moltbot_server.py")
+            # CWD should be backend root to handle imports correctly
+            backend_root = os.path.dirname(os.path.dirname(__file__))
+            
             self.process = subprocess.Popen(
-                ["npx", "moltbot", "--port", str(self.port)],
+                [r"C:\Users\piyus\AppData\Local\Programs\Python\Python311\python.exe", server_script],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                shell=True,
-                cwd=os.path.dirname(os.path.dirname(__file__)), # Run from backend root
+                cwd=backend_root,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
             )
             

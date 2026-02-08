@@ -1,0 +1,15 @@
+2026/02/08-11:04:56.787 62f4 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\Session Storage/MANIFEST-000001
+2026/02/08-11:04:56.788 62f4 Recovering log #13
+2026/02/08-11:04:56.790 62f4 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\Session Storage/000013.log 
+2026/02/08-11:06:58.378 6564 Level-0 table #17: started
+2026/02/08-11:06:58.381 6564 Level-0 table #17: 36782 bytes OK
+2026/02/08-11:06:58.382 6564 Delete type=0 #13
+2026/02/08-11:06:58.383 6564 Compacting 4@0 + 1@1 files
+2026/02/08-11:06:58.386 6564 Generated table #18@0: 120 keys, 26174 bytes
+2026/02/08-11:06:58.386 6564 Compacted 4@0 + 1@1 files => 26174 bytes
+2026/02/08-11:06:58.386 6564 compacted to: files[ 0 1 1 0 0 0 0 ]
+2026/02/08-11:06:58.387 6564 Delete type=2 #7
+2026/02/08-11:06:58.387 6564 Delete type=2 #9
+2026/02/08-11:06:58.387 6564 Delete type=2 #11
+2026/02/08-11:06:58.387 6564 Delete type=2 #14
+2026/02/08-11:06:58.387 6564 Delete type=2 #17

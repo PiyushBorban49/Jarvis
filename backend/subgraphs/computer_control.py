@@ -78,7 +78,7 @@ def generate_commands(state: ComputerState):
 def router(state: ComputerState) -> Command[Literal["screen_info", "mouse_move", "mouse_click", "mouse_double_click", "mouse_right_click", "type_text", "press_key", "scroll", "computer_terminate", "__end__"]]:
     lt = state.get('workflow', [])
     if not lt:
-        return END
+        return Command(goto=END)
     
     curr = lt[0]
     remaining = lt[1:]

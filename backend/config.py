@@ -14,15 +14,16 @@ DEFAULT_SETTINGS = {
         "volume": 1.0,
         "speed": 1.0
     },
+    
     "integrations": {
-        "moltbot": False,
+        "moltbot": True,
         "home_assistant": False,
-        "whatsapp": False,
-        "email": False,
+        "whatsapp": True,
+        "email": True,
         "twitter": False,
         "linkedin": False,
         "notion": False,
-        "spotify": False
+        "spotify": True
     },
     "api_keys": {
         "moltbot_url": "http://localhost:3000"
