@@ -21,3 +21,50 @@ simpleaudio
 mss
 chromadb
 numpy
+
+# Phase 1: Production Readiness
+loguru
+tenacity
+requests
+
+# Phase 2: Security & Reliability
+sqlalchemy
+psycopg2-binary
+alembic
+python-jose[cryptography]
+passlib[bcrypt]
+
+# Phase 3: Testing
+pytest
+pytest-cov
+pytest-asyncio
+pytest-mock
+httpx
+
+# Phase 4: Real-time & Integrations
+websockets
+python-socketio
+discord.py
+python-telegram-bot
+
+# Phase 5: Advanced AI
+langdetect
+googletrans==4.0.0rc1
+
+# Phase 6: Scale & Optimize
+redis
+celery
+aioredis
+
+# Advanced Features
+google-auth
+google-auth-oauthlib
+google-auth-httplib2
+google-api-python-client
+tweepy
+prometheus-client
+pvporcupine
+
+# Premium Features (Option D)
+linkedin-api
+notion-client

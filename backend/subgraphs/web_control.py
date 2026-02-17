@@ -1,18 +1,24 @@
-
 import os
 import ast
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import Command
-from typing import Literal, Optional, TypedDict
-from playwright.async_api import async_playwright, Browser, Page, Playwright
+from typing import Literal, Optional, TypedDict, List, Union
+from playwright.async_api import async_playwright, Browser, Page, Playwright, BrowserContext
 from langchain_groq import ChatGroq
 from dotenv import load_dotenv
 import sys
 import asyncio
-import json # Added import for json
+import json
 import base64
 
 load_dotenv()
+
+# Global Browser Cache for multi-run Persistence
+_BROWSER_CACHE = {
+    "browser": None,
+    "page": None,
+    "playwright": None
+}
 
 class WebModuleInput(TypedDict, total=False):
     query: Optional[str]
@@ -41,7 +47,7 @@ def generate_commands(state: WebModuleInput):
     You are a web automation agent.
     
     Available commands:
-    - agentic_web (USE THIS for complex multi-step tasks like shopping, forms, logins)
+    - agentic_web (USE THIS for complex multi-step tasks like shopping, forms, logins, and advanced YouTube control)
     - search_google
     - search_wikipedia
     - search_stackoverflow
@@ -76,7 +82,7 @@ def generate_commands(state: WebModuleInput):
     }}
     
     DECISION RULES:
-    - If task involves "buy", "add to cart", "login", "fill form", "sign up" → use ["agentic_web"]
+    - If task involves "buy", "add to cart", "login", "fill form", "sign up", "subscribe to", "latest video" → use ["agentic_web"]
     - If task is simple navigation/search → use specific commands
     - agentic_web uses AI vision to handle complex workflows automatically
     
@@ -87,6 +93,8 @@ def generate_commands(state: WebModuleInput):
     
     EXAMPLES:
     - "Search Amazon for Xbox and add to cart" → {{"workflow": ["agentic_web"], "steps_data": [{{"agentic_goal": "Search Amazon for Xbox and add to cart"}}]}}
+    - "Play CarryMinati's latest video" → {{"workflow": ["agentic_web"], "steps_data": [{{"agentic_goal": "Go to YouTube, search for CarryMinati, and play the most recent video"}}]}}
+    - "Subscribe to CarryMinati on YouTube" → {{"workflow": ["agentic_web"], "steps_data": [{{"agentic_goal": "Go to YouTube, search for CarryMinati's channel, and click subscribe"}}]}}
     - "Go to GitHub" → {{"workflow": ["fetch_page"], "steps_data": [{{"query": "github.com"}}]}}
     """
     
@@ -186,75 +194,123 @@ def router(state: WebModuleInput) -> Command[
     return Command(goto="cleanup")
 
 
+# -------------------- HELPERS --------------------
+
+def is_browser_live(obj: Union[Browser, BrowserContext]) -> bool:
+    """Safely check if a browser or context is still connected/live."""
+    if obj is None:
+        return False
+    try:
+        if isinstance(obj, Browser):
+            return obj.is_connected()
+        elif isinstance(obj, BrowserContext):
+            # BrowserContext doesn't have is_connected, but its parent browser does
+            if obj.browser:
+                return obj.browser.is_connected()
+            # If it's a persistent context, it doesn't have a .browser property in some versions,
+            # so we check if any pages are available or try a simple operation
+            return True # If it hasn't thrown yet, assume live
+    except:
+        return False
+    return False
+
 # -------------------- INIT BROWSER --------------------
 
 async def init_browser(state: WebModuleInput):
-    # Ensure Windows uses Proactor loop for Playwright/Subprocesses
-    if sys.platform == "win32":
-        try:
-            loop = asyncio.get_running_loop()
-            print(f"DEBUG: init_browser running loop: {type(loop).__name__}")
-        except RuntimeError:
-            print("DEBUG: init_browser: No running loop yet")
-            
-        print(f"DEBUG: Current event loop policy: {type(asyncio.get_event_loop_policy()).__name__}")
-        if isinstance(asyncio.get_event_loop_policy(), asyncio.WindowsSelectorEventLoopPolicy):
-            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-            print(f"DEBUG: Updated event loop policy to: {type(asyncio.get_event_loop_policy()).__name__}")
+    global _BROWSER_CACHE
     
-    if state.get("browser") and state.get("page"):
-        try:
-            # Check if alive
-            if not state['page'].is_closed() and state['browser'].is_connected():
-                 return {} # All good
-            elif state['page'].is_closed():
-                 # Page closed, maybe browser open?
-                 if state['browser'].is_connected():
-                    new_page = await state['browser'].new_page()
-                    return {"page": new_page}
-        except:
-            pass # Fall through to re-init
+    # 1. Check current state (within the same graph execution)
+    browser_obj = state.get("browser")
+    page_obj = state.get("page")
+    
+    if is_browser_live(browser_obj) and page_obj and not page_obj.is_closed():
+        return {} # All good
 
-    # Create a persistent user data directory
+    # 2. Check Global Cache (across different API calls)
+    cached_browser = _BROWSER_CACHE.get("browser")
+    cached_page = _BROWSER_CACHE.get("page")
+    
+    if is_browser_live(cached_browser):
+        try:
+            if cached_page and not cached_page.is_closed():
+                print("DEBUG: Recovering browser/page from Global Cache.")
+                return {
+                    "browser": cached_browser,
+                    "page": cached_page,
+                    "playwright": _BROWSER_CACHE["playwright"]
+                }
+            else:
+                print("DEBUG: Recovering browser from cache, creating new page.")
+                new_page = await cached_browser.new_page()
+                _BROWSER_CACHE["page"] = new_page
+                return {
+                    "browser": cached_browser,
+                    "page": new_page,
+                    "playwright": _BROWSER_CACHE["playwright"]
+                }
+        except Exception as e:
+            print(f"DEBUG: Global Cache recovery failed: {e}")
+            _BROWSER_CACHE["browser"] = None
+            _BROWSER_CACHE["page"] = None
+
+    # 3. Fresh Launch
     user_data_dir = os.path.join(os.getcwd(), "backend", "browser_data")
     if not os.path.exists(user_data_dir):
         os.makedirs(user_data_dir, exist_ok=True)
 
     print(f"DEBUG: Launching persistent browser with data dir: {user_data_dir}")
     
-    p = await async_playwright().start()
-    
-    # Launch persistent context
-    # Note: launch_persistent_context returns a BrowserContext, not a Browser.
-    # But for our purposes, we can store it in 'browser' key or treat it similar.
-    # The 'browser' key in WebModuleInput is typed as Optional[Browser], but Python is duck-typed at runtime.
-    # We should just ensure we close it correctly.
-    
     try:
+        p = await async_playwright().start()
         browser = await p.chromium.launch_persistent_context(
             user_data_dir=user_data_dir,
             headless=False,
-            args=["--disable-blink-features=AutomationControlled"] # Optional: helps avoid detection
+            args=[
+                "--disable-blink-features=AutomationControlled",
+                "--no-sandbox",
+                "--disable-setuid-sandbox"
+            ],
+            timeout=30000 
         )
         
-        # Get the default page or create new
-        if len(browser.pages) > 0:
-            page = browser.pages[0]
-        else:
-            page = await browser.new_page()
+        page = browser.pages[0] if browser.pages else await browser.new_page()
+            
+        # Update cache
+        _BROWSER_CACHE["browser"] = browser
+        _BROWSER_CACHE["page"] = page
+        _BROWSER_CACHE["playwright"] = p
+        
+        return {
+            "browser": browser,
+            "page": page,
+            "playwright": p,
+        }
             
     except Exception as e:
         print(f"Error launching persistent context: {e}")
-        # Fallback to non-persistent if file lock or other issue
-        print("Falling back to non-persistent browser...")
-        browser = await p.chromium.launch(headless=False)
-        page = await browser.new_page()
+        
+        # Try cleaning up lock files if they exist
+        lock_file = os.path.join(user_data_dir, "SingletonLock")
+        if os.path.exists(lock_file):
+            try:
+                os.remove(lock_file)
+                print(f"DEBUG: Removed stale browser lock: {lock_file}")
+            except: pass
 
-    return {
-        "browser": browser,
-        "page": page,
-        "playwright": p,
-    }
+        try:
+            # Fallback to non-persistent if persistent still fails
+            if 'p' not in locals():
+                p = await async_playwright().start()
+            browser = await p.chromium.launch(headless=False)
+            page = await browser.new_page()
+            
+            _BROWSER_CACHE["browser"] = browser
+            _BROWSER_CACHE["page"] = page
+            _BROWSER_CACHE["playwright"] = p
+            
+            return {"browser": browser, "page": page, "playwright": p}
+        except Exception as e2:
+             return {"context_results": {"error": f"Browser launch failed: {e2}"}}
 
 # -------------------- HELPER --------------------
 async def wait_for_user_close(page: Page):
@@ -270,16 +326,31 @@ async def wait_for_user_close(page: Page):
 # -------------------- SEARCH FUNCTIONS --------------------
 
 async def search_google(state: WebModuleInput):
-    page = state["page"]
+    page = state.get("page")
+    if not page:
+        return {"context_results": {**state.get("context_results", {}), "error": "Browser not initialized"}}
+    
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/search?q={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
+    
+    # Try to extract search results for context
+    discovery = ""
+    try:
+        await page.wait_for_selector("div.g", timeout=5000)
+        results = await page.eval_on_selector_all("div.g", "elements => elements.map(e => e.innerText).slice(0, 5)")
+        discovery = "\n---\n".join(results)
+    except:
+        try:
+             # Fallback to just grabbing text from the page
+             discovery = await page.evaluate("() => document.body.innerText.slice(0, 2000)")
+        except:
+             discovery = "Search completed. No text extracted."
+
     return {
         "context_results": {
             **state.get("context_results", {}),
-            "google": "Search Completed",
+            "google": discovery,
         }
     }
 
@@ -289,8 +360,6 @@ async def search_youtube(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.youtube.com/results?search_query={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -304,8 +373,6 @@ async def search_wikipedia(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://en.wikipedia.org/wiki/Special:Search?search={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -319,8 +386,6 @@ async def search_stackoverflow(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://stackoverflow.com/search?q={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -334,8 +399,6 @@ async def search_news(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/search?q={query}&tbm=nws"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -349,8 +412,6 @@ async def search_image(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/search?q={query}&tbm=isch"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -360,12 +421,13 @@ async def search_image(state: WebModuleInput):
 
 
 async def search_shopping(state: WebModuleInput):
-    page = state["page"]
+    page = state.get("page")
+    if not page:
+         return {"context_results": {**state.get("context_results", {}), "error": "Browser not initialized"}}
+    
     query = state["query"].replace(" ", "+")
     url = f"https://www.amazon.in/s?k={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -450,14 +512,41 @@ async def click_element(state: WebModuleInput):
     # Support text-based selectors (e.g., "text=Add to Cart")
     if selector.startswith("text="):
         target_text = selector[5:]  # Remove "text=" prefix
+        
+        # Clean up target text (e.g. "Send button" -> "Send")
+        clean_target = target_text
+        if clean_target.lower().endswith(" button"):
+            clean_target = clean_target[:-7].strip()
+        elif clean_target.lower().endswith(" icon"):
+            clean_target = clean_target[:-5].strip()
+
         strategies = [
             f"text={target_text}",  # Exact match
             f"text=/{target_text}/i",  # Case-insensitive
             f"button:has-text('{target_text}')",
             f"a:has-text('{target_text}')",
             f"[aria-label*='{target_text}' i]",
+            f"[title*='{target_text}' i]",
             f"*:has-text('{target_text}')",  # Any element
         ]
+        
+        # Add strategies for cleaned target if different
+        if clean_target != target_text:
+            strategies.extend([
+                f"text=/{clean_target}/i",
+                f"[aria-label*='{clean_target}' i]",
+                f"[title*='{clean_target}' i]",
+                f"button:has-text('{clean_target}')"
+            ])
+
+        # WhatsApp Specific Fallbacks for "Send"
+        if "send" in target_text.lower():
+            strategies.extend([
+                "span[data-icon='send']",
+                "button:has(span[data-icon='send'])",
+                "div[aria-label='Send']",
+                "[data-testid='compose-btn-send']"
+            ])
     else:
         # CSS selector - try as-is with fallbacks
         strategies = [selector]
@@ -599,6 +688,7 @@ Previous actions:
 Analyze the screenshot and decide the NEXT action to take.
 
 Available actions:
+- goto: Navigate to a URL (e.g., "https://www.google.com"). Use this if the page is blank or you need to start a search.
 - click: Click an element (provide text to click, e.g., "Add to Cart", "Sign in")
 - type: Type text into an input field (provide field description and text)
 - scroll: Scroll the page (up/down)
@@ -610,6 +700,19 @@ IMPORTANT:
 - Be specific: "Add to Cart button" not just "button"
 - If you see the goal is achieved (e.g., item in cart), return "done"
 - If stuck after 3 similar actions, return "stuck"
+- DO NOT click "New Tab" or "Add Tab" unless absolutely necessary. Work with the current page.
+- If you are on a search results page (Google, etc.), look for information directly on the page or click a relevant result.
+- IMPORTANT: You are a WEB AGENT. Only perform the web-based portion of the task. If the user asks to "save to a file" or "send a message", just find the information on the web and then return "done" with the information found. DO NOT try to use the browser to save files to the OS or navigate to messaging apps unless specifically told to do so as the primary goal.
+
+WHATSAPP SPECIAL INSTRUCTIONS:
+- To message someone, you MUST first search for their name, then CLICK on the correct contact in the results list to open the chat.
+- ONLY after the chat is open, type the message into the message box (often labeled "Type a message").
+- If you see "Search or start new chat" and already searched, look for the contact below it.
+
+YOUTUBE SPECIAL INSTRUCTIONS:
+- To play the latest video, look for videos labeled with "hours ago" or "1 day ago" or use the "Filters" -> "Upload date" -> "Today/This week" if necessary.
+- To subscribe, click the button that says "Subscribe". If it says "Subscribed", the goal is achieved.
+- To add to "Watch later", click the three dots menu (three vertical dots) next to a video and select "Save to Watch later".
 
 Return ONLY valid JSON (no markdown):
 {{
@@ -621,9 +724,9 @@ Return ONLY valid JSON (no markdown):
 }}"""
 
     try:
-        # Use Groq's Llama 4 Scout (multimodal with vision support)
+        # Use Groq's Llama 4 Maverick (multimodal with vision support)
         llm = ChatGroq(
-            model="meta-llama/llama-4-scout-17b-16e-instruct",
+            model="meta-llama/llama-4-maverick-17b-128e-instruct",
             api_key=os.getenv("GROQ_API_KEY")
         )
         
@@ -649,14 +752,27 @@ Return ONLY valid JSON (no markdown):
         
         content = response.content.strip()
         
-        # Clean up markdown if present
-        if "```json" in content:
-            content = content.split("```json")[1].split("```")[0].strip()
-        elif "```" in content:
-            content = content.split("```")[1].split("```")[0].strip()
-        
-        action = json.loads(content)
-        return action
+        # Robust JSON extraction
+        try:
+            if "```json" in content:
+                content = content.split("```json")[1].split("```")[0].strip()
+            elif "```" in content:
+                content = content.split("```")[1].split("```")[0].strip()
+            
+            # If it still contains markdown characters or text around it
+            if "{" in content and "}" in content:
+                content = content[content.find("{"):content.rfind("}")+1]
+                
+            action = json.loads(content)
+            return action
+        except Exception as json_err:
+            print(f"JSON Parse Error: {json_err} for content: {content}")
+            # Heuristic: if 'done' is in content, return done
+            if "done" in content.lower():
+                return {"type": "done", "reasoning": "Goal likely achieved based on LLM response", "confidence": 0.5}
+            elif "stuck" in content.lower():
+                return {"type": "stuck", "reasoning": content[:100], "confidence": 0.5}
+            raise json_err
         
     except Exception as e:
         print(f"Vision analysis error: {e}")
@@ -737,6 +853,17 @@ async def agentic_web_loop(state: WebModuleInput):
                 "type": "navigate",
                 "description": "Navigated to Google"
             })
+        elif "youtube" in goal.lower():
+            print("📍 Navigating to YouTube...")
+            await page.goto("https://www.youtube.com")
+            try:
+                await page.wait_for_load_state("networkidle", timeout=10000)
+            except:
+                pass  # Page might still be loading, continue anyway
+            action_history.append({
+                "type": "navigate",
+                "description": "Navigated to YouTube"
+            })
     
     for step in range(max_steps):
         print(f"\n--- Step {step + 1}/{max_steps} ---")
@@ -758,14 +885,7 @@ async def agentic_web_loop(state: WebModuleInput):
         if action_type == "done":
             print("✅ Goal achieved!")
             print(f"📊 Total steps taken: {len(action_history) + 1}")
-            print("🔍 Keeping browser open for 60 seconds so you can see the result...")
-            
-            # Keep browser open so user can verify
-            try:
-                await page.wait_for_timeout(60000)
-            except:
-                pass
-            
+            # Removed wait_for_timeout
             return {
                 "context_results": {
                     **state.get("context_results", {}),
@@ -778,21 +898,32 @@ async def agentic_web_loop(state: WebModuleInput):
         elif action_type == "stuck":
             print("⚠️ Agent is stuck, needs user help")
             print(f"Reason: {action.get('reasoning')}")
-            print("🔍 Keeping browser open for inspection...")
-            
-            try:
-                await page.wait_for_timeout(60000)
-            except:
-                pass
-            
             return {
                 "context_results": {
                     **state.get("context_results", {}),
-                    "agentic_result": f"Stuck: {action.get('reasoning')}",
-                    "steps_taken": len(action_history) + 1
+                    "agentic_result": "Stuck",
+                    "reason": action.get("reasoning"),
+                    "final_url": page.url
                 }
             }
         
+        if action_type == "goto":
+            url = action.get("target", "")
+            try:
+                await page.goto(url)
+                # Success
+                print(f"✓ Navigated to: {url}")
+                action_history.append({
+                    "type": "goto",
+                    "description": f"Navigated to: {url}"
+                })
+            except Exception as e:
+                print(f"❌ Navigation error: {url}: {e}")
+                action_history.append({
+                    "type": "goto_failed",
+                    "description": f"Failed to navigate to: {url}"
+                })
+
         elif action_type == "click":
             target = action.get("target", "")
             try:
@@ -827,20 +958,48 @@ async def agentic_web_loop(state: WebModuleInput):
             target = action.get("target", "")
             text = action.get("text", "")
             try:
-                # Find input field by placeholder/label
+                # Find input field by placeholder/label - comprehensive strategies
                 selectors = [
+                    # WhatsApp Specific
+                    "div[contenteditable='true'][data-tab='10']", # Message box
+                    "div[contenteditable='true'][title='Type a message']",
+                    "div[aria-placeholder='Type a message']",
+                    "div[aria-label='Search input text']", # WhatsApp search bar
+                    "div[id='side'] div[role='textbox']", # WhatsApp sidebar search
+                    # Standard input fields
                     f"input[placeholder*='{target}' i]",
                     f"input[aria-label*='{target}' i]",
+                    f"input[title*='{target}' i]",
                     f"input[name*='{target.lower()}']",
-                    "input[type='text']",  # Fallback to first text input
-                    "input[type='search']"
+                    f"input[id*='{target.lower()}']",
+                    # Contenteditable divs (used by WhatsApp, Slack, etc.)
+                    f"div[contenteditable='true'][data-tab*='search' i]",
+                    f"div[contenteditable='true'][aria-label*='{target}' i]",
+                    f"div[contenteditable='true'][title*='{target}' i]",
+                    # Role-based selectors
+                    f"[role='searchbox']",
+                    f"[role='textbox'][aria-label*='{target}' i]",
+                    f"[role='textbox'][title*='{target}' i]",
+                    # Generic fallbacks
+                    "input[type='text']",
+                    "input[type='search']",
+                    "div[contenteditable='true']",  # Any contenteditable div
+                    "textarea"
                 ]
                 
                 typed = False
                 for selector in selectors:
                     try:
                         await page.wait_for_selector(selector, timeout=2000, state="visible")
-                        await page.fill(selector, text)
+                        
+                        # For contenteditable divs, use different approach
+                        if "contenteditable" in selector or "role=" in selector:
+                            # Click to focus, then type
+                            await page.click(selector)
+                            await page.keyboard.type(text, delay=50)
+                        else:
+                            # Standard input field
+                            await page.fill(selector, text)
                         
                         # Auto-press Enter for search boxes
                         if "search" in target.lower() or "search" in selector.lower():
@@ -855,7 +1014,7 @@ async def agentic_web_loop(state: WebModuleInput):
                         })
                         typed = True
                         break
-                    except:
+                    except Exception as e:
                         continue
                 
                 if not typed:
@@ -916,8 +1075,6 @@ async def track_price(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/search?q={query}+price&tbm=shop"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -930,8 +1087,6 @@ async def track_flight(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/travel/flights?q={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -944,8 +1099,6 @@ async def track_package(state: WebModuleInput):
     query = state["query"]
     url = f"https://www.google.com/search?q=track+package+{query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -958,8 +1111,6 @@ async def get_recipe(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/search?q={query}+recipe"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -973,8 +1124,6 @@ async def translate_text(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://translate.google.com/?text={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -987,8 +1136,6 @@ async def travel_plan(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/travel/search?q={query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -1001,8 +1148,6 @@ async def stock_analysis(state: WebModuleInput):
     query = state["query"].replace(" ", "+")
     url = f"https://www.google.com/finance/quote/{query}"
     await page.goto(url)
-    if not state.get("workflow"):
-        await wait_for_user_close(page)
     return {
         "context_results": {
             **state.get("context_results", {}),
@@ -1013,29 +1158,39 @@ async def stock_analysis(state: WebModuleInput):
 # -------------------- CLEANUP --------------------
 
 async def cleanup(state: WebModuleInput):
-    page = state.get("page")
-    browser = state.get("browser")
-    p = state.get("playwright")
+    # User requested to keep browser open for manual inspection/closure
+    print("DEBUG: Cleanup node reached. Keeping browser and page OPEN as per user preference.")
+    
+    # We return the existing browser/page/playwright objects to keep them in state
+    # but we DO NOT call .close() or .stop() here.
+    
+    # page = state.get("page")
+    # browser = state.get("browser")
+    # p = state.get("playwright")
 
-    if page:
-        try:
-            # For persistent context, keeping page open might be desired if we want to debug,
-            # but usually we want to cleanly close to save state.
-            await page.close()
-        except:
-            pass
-    if browser:
-        try:
-            await browser.close()
-        except:
-            pass
-    if p:
-        try:
-            await p.stop()
-        except:
-            pass
+    # if page:
+    #     try:
+    #         # For persistent context, keeping page open might be desired if we want to debug,
+    #         # but usually we want to cleanly close to save state.
+    #         await page.close()
+    #     except:
+    #         pass
+    # if browser:
+    #     try:
+    #         await browser.close()
+    #     except:
+    #         pass
+    # if p:
+    #     try:
+    #         await p.stop()
+    #     except:
+    #         pass
 
-    return {}
+    return {
+        "browser": state.get("browser"),
+        "page": state.get("page"),
+        "playwright": state.get("playwright")
+    }
 
 
 # -------------------- REVIEW --------------------

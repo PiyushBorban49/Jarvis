@@ -15,9 +15,17 @@ pyautogui.FAILSAFE = True
 
 class ComputerState(TypedDict):
     workflow: Optional[list[str]]
+    steps_data: Optional[list[dict]] # New: per-step parameters
     query: Optional[str]
     result: Optional[str]
     last_action: Optional[str]
+    # Current step params (injected by router)
+    x: Optional[int]
+    y: Optional[int]
+    text: Optional[str]
+    key: Optional[str]
+    clicks: Optional[int]
+    button: Optional[str]
 
 def generate_commands(state: ComputerState):
     query = state.get('query')
@@ -32,60 +40,79 @@ def generate_commands(state: ComputerState):
     Available commands:
     - screen_info       (Get screen resolution)
     - mouse_move        (Move mouse to x, y coordinates)
-    - mouse_click       (Click current position)
+    - mouse_click       (Click current position. Params: button='left'|'right', clicks=1)
     - mouse_double_click (Double click current position)
     - mouse_right_click (Right click current position)
-    - type_text         (Type text)
-    - press_key         (Press a specific key e.g., 'enter', 'esc', 'win')
-    - scroll            (Scroll up or down)
+    - type_text         (Type text. Params: text)
+    - press_key         (Press a specific key e.g., 'enter', 'esc', 'win'. Params: key)
+    - scroll            (Scroll up or down. Params: amount)
     - computer_terminate (Emergency stop)
     
     Rules:
-    1. Return a PYTHON LIST of commands.
-    2. Example for "Click the start button": ["screen_info", "mouse_move", "mouse_click"] (assuming you guess coords or just click, for now we assume blind control or centered).
-    3. Example for "Type hello": ["type_text"]
+    1. Return a JSON object with 'workflow' and 'steps_data'.
+    2. 'steps_data' MUST contain a dictionary for EACH command in 'workflow', even if empty.
     
-    For "Move mouse to center", use logic in the node or assume 960, 540.
+    Example for "Move mouse to 500, 500 and click":
+    {{
+        "workflow": ["mouse_move", "mouse_click"],
+        "steps_data": [
+            {{ "x": 500, "y": 500 }},
+            {{ "button": "left", "clicks": 1 }}
+        ]
+    }}
     
-    Output Format (JSON):
+    Output Format (Valid JSON ONLY):
     {{
         "workflow": ["command_name"],
-        "params": {{ "text": "hello", "x": 100, "y": 100, "key": "enter" }}
+        "steps_data": [ {{ "param_key": "value" }} ]
     }}
     """
     
     try:
-        resp = llm.invoke(prompt).content
+        resp = llm.invoke(prompt).content.strip()
         if "```" in resp:
             resp = resp.split("```")[1].strip()
             if resp.startswith("json"):
                 resp = resp[4:]
         
-        data = ast.literal_eval(resp.strip())
+        import json
+        data = json.loads(resp)
         workflow = data.get("workflow", [])
-        params = data.get("params", {})
+        steps_data = data.get("steps_data", [])
         
-        # Inject params into state for downstream nodes to use
-        # (A bit hacky in TypedDict without a generic 'params' field, using 'last_action' to piggyback or just rely on re-parsing in nodes? 
-        # Better: let's simple store params in a global-ish way or parse in nodes. 
-        # For this v1, checking if we can pass params. The state has no params field.
-        # Let's simple parse query in nodes or add params to state.)
-        
-        return {"workflow": workflow, "result": str(params)} 
-    except:
+        # Fallback if LLM provides params at top level instead of per-step
+        if not steps_data and workflow and "params" in data:
+             steps_data = [data["params"]] * len(workflow)
+        elif not steps_data and workflow:
+             steps_data = [{}] * len(workflow)
+             
+        return {"workflow": workflow, "steps_data": steps_data}
+    except Exception as e:
+        print(f"Computer command extraction error: {e}")
         return {"workflow": []}
 
 def router(state: ComputerState) -> Command[Literal["screen_info", "mouse_move", "mouse_click", "mouse_double_click", "mouse_right_click", "type_text", "press_key", "scroll", "computer_terminate", "__end__"]]:
-    lt = state.get('workflow', [])
-    if not lt:
+    workflow = state.get('workflow', [])
+    if not workflow:
         return Command(goto=END)
     
-    curr = lt[0]
-    remaining = lt[1:]
+    curr = workflow[0]
+    remaining = workflow[1:]
+    
+    # Handle per-step parameters
+    steps_data = state.get("steps_data", [])
+    updates = {"workflow": remaining}
+    
+    if steps_data and len(steps_data) > 0:
+        curr_params = steps_data[0]
+        remaining_params = steps_data[1:]
+        updates["steps_data"] = remaining_params
+        # Inject params directly into state for nodes to see
+        updates.update(curr_params)
     
     valid = ["screen_info", "mouse_move", "mouse_click", "mouse_double_click", "mouse_right_click", "type_text", "press_key", "scroll", "computer_terminate"]
     if curr in valid:
-        return Command(goto=curr, update={"workflow": remaining})
+        return Command(goto=curr, update=updates)
     
     return Command(goto=END)
 
@@ -94,24 +121,17 @@ def screen_info(state: ComputerState):
     return {"result": f"Screen Resolution: {w}x{h}"}
 
 def mouse_move(state: ComputerState):
-    # Primitive: Parsing params from the 'result' field (which we hacked earlier) or just defaulting
-    # In a real implementation, we'd add 'params' to State.
-    # For now, let's just move to center if no coords.
     w, h = pyautogui.size()
-    
-    try:
-        params = ast.literal_eval(state.get("result", "{}"))
-        x = params.get("x", w // 2)
-        y = params.get("y", h // 2)
-    except:
-        x, y = w // 2, h // 2
-        
+    x = state.get("x", w // 2)
+    y = state.get("y", h // 2)
     pyautogui.moveTo(x, y, duration=0.5)
     return {"last_action": f"Moved to {x}, {y}"}
 
 def mouse_click(state: ComputerState):
-    pyautogui.click()
-    return {"last_action": "Clicked"}
+    button = state.get("button", "left")
+    clicks = state.get("clicks", 1)
+    pyautogui.click(button=button, clicks=clicks)
+    return {"last_action": f"Clicked {button} {clicks} times"}
 
 def mouse_double_click(state: ComputerState):
     pyautogui.doubleClick()
@@ -122,26 +142,16 @@ def mouse_right_click(state: ComputerState):
     return {"last_action": "Right Clicked"}
 
 def type_text(state: ComputerState):
-    try:
-        params = ast.literal_eval(state.get("result", "{}"))
-        text = params.get("text", "")
-    except:
-        text = ""
-        
+    text = state.get("text")
     if not text:
-        # Fallback to query if extraction failed
+        # Fallback
         text = state.get("query", "")
         
     pyautogui.write(text, interval=0.1)
     return {"last_action": f"Typed: {text}"}
 
 def press_key(state: ComputerState):
-    try:
-        params = ast.literal_eval(state.get("result", "{}"))
-        key = params.get("key", "enter")
-    except:
-        key = "enter"
-        
+    key = state.get("key", "enter")
     pyautogui.press(key)
     return {"last_action": f"Pressed: {key}"}
 

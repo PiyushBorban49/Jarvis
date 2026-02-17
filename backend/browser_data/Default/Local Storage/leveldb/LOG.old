@@ -1,5 +1,3 @@
-2026/02/08-16:18:16.480 670c Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\browser_data\Default\Local Storage\leveldb/MANIFEST-000001
-2026/02/08-16:18:16.484 670c Recovering log #3
-2026/02/08-16:18:16.484 670c Level-0 table #3: started
-2026/02/08-16:18:16.488 670c Level-0 table #3: 30775 bytes OK
-2026/02/08-16:18:16.491 670c Delete type=0 #3
+2026/02/15-18:01:51.629 3530 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\browser_data\Default\Local Storage\leveldb/MANIFEST-000001
+2026/02/15-18:01:51.633 3530 Recovering log #40
+2026/02/15-18:01:51.634 3530 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\browser_data\Default\Local Storage\leveldb/000040.log 

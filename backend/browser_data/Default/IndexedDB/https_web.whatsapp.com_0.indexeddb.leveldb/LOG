@@ -1,0 +1,221 @@
+2026/02/10-13:46:41.869 5530 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/02/10-13:46:41.870 5530 Recovering log #2107
+2026/02/10-13:46:41.903 5530 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/002107.log 
+2026/02/10-13:46:42.427 5530 Level-0 table #2122: started
+2026/02/10-13:46:42.458 5530 Level-0 table #2122: 1048643 bytes OK
+2026/02/10-13:46:42.459 5530 Delete type=0 #2107
+2026/02/10-13:46:42.460 5530 Manual compaction at level-0 from '\x00\x86\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00\x87\x00\x00\x00' @ 0 : 0; will stop at '\x00\x86\x00\x00\x05' @ 7847065 : 1
+2026/02/10-13:46:42.461 5530 Compacting 1@0 + 0@1 files
+2026/02/10-13:46:42.484 5530 Generated table #2123@0: 28553 keys, 554573 bytes
+2026/02/10-13:46:42.485 5530 Compacted 1@0 + 0@1 files => 554573 bytes
+2026/02/10-13:46:42.485 5530 compacted to: files[ 0 1 10 0 0 0 0 ]
+2026/02/10-13:46:42.485 5530 Delete type=2 #2122
+2026/02/10-13:46:42.486 5530 Manual compaction at level-0 from '\x00\x86\x00\x00\x05' @ 7847065 : 1 .. '\x00\x87\x00\x00\x00' @ 0 : 0; will stop at (end)
+2026/02/10-13:46:42.573 3dac Compacting 1@1 + 10@2 files
+2026/02/10-13:46:42.653 3dac Generated table #2124@1: 43011 keys, 2202792 bytes
+2026/02/10-13:46:42.716 3dac Generated table #2125@1: 58148 keys, 2225855 bytes
+2026/02/10-13:46:42.731 3dac Generated table #2126@1: 5712 keys, 2147639 bytes
+2026/02/10-13:46:42.745 3dac Generated table #2127@1: 1916 keys, 2152363 bytes
+2026/02/10-13:46:42.766 3dac Generated table #2128@1: 9955 keys, 2170668 bytes
+2026/02/10-13:46:42.799 3dac Generated table #2129@1: 22068 keys, 2220950 bytes
+2026/02/10-13:46:42.841 3dac Generated table #2130@1: 38371 keys, 2253036 bytes
+2026/02/10-13:46:42.859 3dac Generated table #2131@1: 11971 keys, 2144808 bytes
+2026/02/10-13:46:42.897 3dac Generated table #2132@1: 99808 keys, 2251619 bytes
+2026/02/10-13:46:42.931 3dac Generated table #2133@1: 94546 keys, 2144398 bytes
+2026/02/10-13:46:42.931 3dac Compacted 1@1 + 10@2 files => 21914128 bytes
+2026/02/10-13:46:42.932 3dac compacted to: files[ 0 0 10 0 0 0 0 ]
+2026/02/10-13:46:42.932 3dac Delete type=2 #2110
+2026/02/10-13:46:42.932 3dac Delete type=2 #2111
+2026/02/10-13:46:42.932 3dac Delete type=2 #2112
+2026/02/10-13:46:42.932 3dac Delete type=2 #2113
+2026/02/10-13:46:42.932 3dac Delete type=2 #2114
+2026/02/10-13:46:42.932 3dac Delete type=2 #2115
+2026/02/10-13:46:42.932 3dac Delete type=2 #2116
+2026/02/10-13:46:42.932 3dac Delete type=2 #2117
+2026/02/10-13:46:42.932 3dac Delete type=2 #2118
+2026/02/10-13:46:42.932 3dac Delete type=2 #2119
+2026/02/10-13:46:42.932 3dac Delete type=2 #2123
+2026/02/10-13:46:48.545 5530 Level-0 table #2135: started
+2026/02/10-13:46:48.567 5530 Level-0 table #2135: 1165892 bytes OK
+2026/02/10-13:46:48.568 5530 Delete type=0 #2121
+2026/02/10-13:46:48.569 5530 Compacting 1@0 + 0@1 files
+2026/02/10-13:46:48.589 5530 Generated table #2136@0: 20579 keys, 592028 bytes
+2026/02/10-13:46:48.607 5530 Generated table #2137@0: 3 keys, 617 bytes
+2026/02/10-13:46:48.607 5530 Compacted 1@0 + 0@1 files => 592645 bytes
+2026/02/10-13:46:48.608 5530 compacted to: files[ 0 2 10 0 0 0 0 ]
+2026/02/10-13:46:48.608 5530 Delete type=2 #2135
+2026/02/10-13:46:48.674 3dac Compacting 1@1 + 10@2 files
+2026/02/10-13:46:48.709 3dac Generated table #2138@1: 44756 keys, 2204185 bytes
+2026/02/10-13:46:48.764 3dac Generated table #2139@1: 57874 keys, 2224845 bytes
+2026/02/10-13:46:48.779 3dac Generated table #2140@1: 7343 keys, 2150319 bytes
+2026/02/10-13:46:48.803 3dac Generated table #2141@1: 1868 keys, 2157249 bytes
+2026/02/10-13:46:48.824 3dac Generated table #2142@1: 9086 keys, 2165811 bytes
+2026/02/10-13:46:48.855 3dac Generated table #2143@1: 20904 keys, 2221543 bytes
+2026/02/10-13:46:48.902 3dac Generated table #2144@1: 40035 keys, 2250343 bytes
+2026/02/10-13:46:48.922 3dac Generated table #2145@1: 8200 keys, 2146237 bytes
+2026/02/10-13:46:48.970 3dac Generated table #2146@1: 100427 keys, 2251397 bytes
+2026/02/10-13:46:49.012 3dac Generated table #2147@1: 98325 keys, 2230195 bytes
+2026/02/10-13:46:49.012 3dac Compacted 1@1 + 10@2 files => 22002124 bytes
+2026/02/10-13:46:49.013 3dac compacted to: files[ 0 1 10 0 0 0 0 ]
+2026/02/10-13:46:49.013 3dac Delete type=2 #2124
+2026/02/10-13:46:49.013 3dac Delete type=2 #2125
+2026/02/10-13:46:49.013 3dac Delete type=2 #2126
+2026/02/10-13:46:49.013 3dac Delete type=2 #2127
+2026/02/10-13:46:49.013 3dac Delete type=2 #2128
+2026/02/10-13:46:49.013 3dac Delete type=2 #2129
+2026/02/10-13:46:49.013 3dac Delete type=2 #2130
+2026/02/10-13:46:49.013 3dac Delete type=2 #2131
+2026/02/10-13:46:49.013 3dac Delete type=2 #2132
+2026/02/10-13:46:49.013 3dac Delete type=2 #2133
+2026/02/10-13:46:49.013 3dac Delete type=2 #2136
+2026/02/10-13:46:50.244 3dac Level-0 table #2149: started
+2026/02/10-13:46:50.255 3dac Level-0 table #2149: 1325211 bytes OK
+2026/02/10-13:46:50.256 3dac Delete type=0 #2134
+2026/02/10-13:46:50.257 3dac Compacting 1@0 + 1@1 files
+2026/02/10-13:46:50.270 3dac Generated table #2150@0: 20134 keys, 701580 bytes
+2026/02/10-13:46:50.278 3dac Generated table #2151@0: 17 keys, 1704 bytes
+2026/02/10-13:46:50.278 3dac Compacted 1@0 + 1@1 files => 703284 bytes
+2026/02/10-13:46:50.278 3dac compacted to: files[ 0 2 10 0 0 0 0 ]
+2026/02/10-13:46:50.279 3dac Compacting 1@1 + 10@2 files
+2026/02/10-13:46:50.308 3dac Generated table #2152@1: 44958 keys, 2203103 bytes
+2026/02/10-13:46:50.314 3dac Level-0 table #2155: started
+2026/02/10-13:46:50.326 3dac Level-0 table #2155: 1149376 bytes OK
+2026/02/10-13:46:50.327 3dac Delete type=2 #2137
+2026/02/10-13:46:50.327 3dac Delete type=0 #2148
+2026/02/10-13:46:50.327 3dac Delete type=2 #2149
+2026/02/10-13:46:50.357 3dac Generated table #2153@1: 57096 keys, 2224165 bytes
+2026/02/10-13:46:50.371 3dac Generated table #2156@1: 9197 keys, 2154112 bytes
+2026/02/10-13:46:50.384 3dac Generated table #2157@1: 1835 keys, 2152133 bytes
+2026/02/10-13:46:50.388 3dac Level-0 table #2160: started
+2026/02/10-13:46:50.399 3dac Level-0 table #2160: 1193271 bytes OK
+2026/02/10-13:46:50.399 3dac Delete type=0 #2154
+2026/02/10-13:46:50.411 3dac Generated table #2158@1: 8158 keys, 2159284 bytes
+2026/02/10-13:46:50.439 3dac Generated table #2161@1: 18933 keys, 2222752 bytes
+2026/02/10-13:46:50.474 3dac Generated table #2162@1: 42409 keys, 2246639 bytes
+2026/02/10-13:46:50.491 3dac Generated table #2163@1: 7263 keys, 2156513 bytes
+2026/02/10-13:46:50.528 3dac Generated table #2164@1: 96979 keys, 2247559 bytes
+2026/02/10-13:46:50.565 3dac Generated table #2165@1: 99568 keys, 2250485 bytes
+2026/02/10-13:46:50.569 3dac Generated table #2166@1: 5145 keys, 123985 bytes
+2026/02/10-13:46:50.569 3dac Compacted 1@1 + 10@2 files => 22140730 bytes
+2026/02/10-13:46:50.569 3dac compacted to: files[ 2 1 11 0 0 0 0 ]
+2026/02/10-13:46:50.569 3dac Delete type=2 #2138
+2026/02/10-13:46:50.570 3dac Delete type=2 #2139
+2026/02/10-13:46:50.570 3dac Delete type=2 #2140
+2026/02/10-13:46:50.570 3dac Delete type=2 #2141
+2026/02/10-13:46:50.570 3dac Delete type=2 #2142
+2026/02/10-13:46:50.570 3dac Delete type=2 #2143
+2026/02/10-13:46:50.570 3dac Delete type=2 #2144
+2026/02/10-13:46:50.570 3dac Delete type=2 #2145
+2026/02/10-13:46:50.570 3dac Delete type=2 #2146
+2026/02/10-13:46:50.570 3dac Delete type=2 #2147
+2026/02/10-13:46:50.570 3dac Delete type=2 #2150
+2026/02/10-13:46:50.962 3dac Compacting 2@0 + 0@1 files
+2026/02/10-13:46:51.041 3dac Generated table #2167@0: 28126 keys, 2165149 bytes
+2026/02/10-13:46:51.048 3dac Generated table #2168@0: 6034 keys, 203071 bytes
+2026/02/10-13:46:51.049 3dac Compacted 2@0 + 0@1 files => 2368220 bytes
+2026/02/10-13:46:51.049 3dac compacted to: files[ 0 3 11 0 0 0 0 ]
+2026/02/10-13:46:51.049 3dac Delete type=2 #2155
+2026/02/10-13:46:51.049 3dac Delete type=2 #2160
+2026/02/10-13:46:55.704 3dac Expanding@1 1+7 (2165149+15362188 bytes) to 2+7 (2368220+15362188 bytes)
+2026/02/10-13:46:55.704 3dac Compacting 2@1 + 7@2 files
+2026/02/10-13:46:55.739 3dac Generated table #2169@1: 44577 keys, 2194601 bytes
+2026/02/10-13:46:55.777 3dac Generated table #2170@1: 44027 keys, 2199343 bytes
+2026/02/10-13:46:55.861 3dac Generated table #2171@1: 39218 keys, 2202250 bytes
+2026/02/10-13:46:55.886 3dac Generated table #2172@1: 1442 keys, 2146427 bytes
+2026/02/10-13:46:55.904 3dac Generated table #2173@1: 1758 keys, 2143450 bytes
+2026/02/10-13:46:55.942 3dac Generated table #2174@1: 19277 keys, 2224031 bytes
+2026/02/10-13:46:56.053 3dac Generated table #2175@1: 28084 keys, 2197263 bytes
+2026/02/10-13:46:56.085 3dac Generated table #2176@1: 21302 keys, 1252645 bytes
+2026/02/10-13:46:56.085 3dac Compacted 2@1 + 7@2 files => 16560010 bytes
+2026/02/10-13:46:56.086 3dac compacted to: files[ 0 1 12 0 0 0 0 ]
+2026/02/10-13:46:56.086 3dac Delete type=2 #2152
+2026/02/10-13:46:56.086 3dac Delete type=2 #2153
+2026/02/10-13:46:56.086 3dac Delete type=2 #2156
+2026/02/10-13:46:56.086 3dac Delete type=2 #2157
+2026/02/10-13:46:56.086 3dac Delete type=2 #2158
+2026/02/10-13:46:56.086 3dac Delete type=2 #2161
+2026/02/10-13:46:56.086 3dac Delete type=2 #2162
+2026/02/10-13:46:56.086 3dac Delete type=2 #2167
+2026/02/10-13:46:56.086 3dac Delete type=2 #2168
+2026/02/10-13:47:03.602 5530 Level-0 table #2178: started
+2026/02/10-13:47:03.615 5530 Level-0 table #2178: 951324 bytes OK
+2026/02/10-13:47:03.615 5530 Delete type=0 #2159
+2026/02/10-13:47:03.618 4fa8 Compacting 1@0 + 0@1 files
+2026/02/10-13:47:03.639 4fa8 Generated table #2179@0: 47607 keys, 622541 bytes
+2026/02/10-13:47:03.641 4fa8 Generated table #2180@0: 327 keys, 6144 bytes
+2026/02/10-13:47:03.641 4fa8 Compacted 1@0 + 0@1 files => 628685 bytes
+2026/02/10-13:47:03.642 4fa8 compacted to: files[ 0 3 12 0 0 0 0 ]
+2026/02/10-13:47:03.642 4fa8 Delete type=2 #2178
+2026/02/10-13:47:04.640 3dac Compacting 1@1 + 11@2 files
+2026/02/10-13:47:04.693 3dac Generated table #2181@1: 44941 keys, 2206890 bytes
+2026/02/10-13:47:04.726 3dac Generated table #2182@1: 57873 keys, 2224349 bytes
+2026/02/10-13:47:04.740 3dac Generated table #2183@1: 7161 keys, 2149305 bytes
+2026/02/10-13:47:04.752 3dac Generated table #2184@1: 1870 keys, 2151207 bytes
+2026/02/10-13:47:04.770 3dac Generated table #2185@1: 9106 keys, 2166297 bytes
+2026/02/10-13:47:04.804 3dac Generated table #2186@1: 20768 keys, 2220884 bytes
+2026/02/10-13:47:04.847 3dac Generated table #2187@1: 40140 keys, 2249868 bytes
+2026/02/10-13:47:04.868 3dac Generated table #2188@1: 6825 keys, 2146807 bytes
+2026/02/10-13:47:04.904 3dac Generated table #2189@1: 97484 keys, 2248712 bytes
+2026/02/10-13:47:04.939 3dac Generated table #2190@1: 100312 keys, 2252278 bytes
+2026/02/10-13:47:04.945 3dac Generated table #2191@1: 11462 keys, 258720 bytes
+2026/02/10-13:47:04.945 3dac Compacted 1@1 + 11@2 files => 22275317 bytes
+2026/02/10-13:47:04.945 3dac compacted to: files[ 0 2 12 0 0 0 0 ]
+2026/02/10-13:47:04.946 3dac Delete type=2 #2163
+2026/02/10-13:47:04.946 3dac Delete type=2 #2164
+2026/02/10-13:47:04.946 3dac Delete type=2 #2165
+2026/02/10-13:47:04.946 3dac Delete type=2 #2169
+2026/02/10-13:47:04.946 3dac Delete type=2 #2170
+2026/02/10-13:47:04.946 3dac Delete type=2 #2171
+2026/02/10-13:47:04.946 3dac Delete type=2 #2172
+2026/02/10-13:47:04.946 3dac Delete type=2 #2173
+2026/02/10-13:47:04.946 3dac Delete type=2 #2174
+2026/02/10-13:47:04.946 3dac Delete type=2 #2175
+2026/02/10-13:47:04.946 3dac Delete type=2 #2176
+2026/02/10-13:47:04.946 3dac Delete type=2 #2179
+2026/02/10-13:47:07.940 3dac Compacting 1@1 + 1@2 files
+2026/02/10-13:47:07.946 3dac Generated table #2192@1: 5472 keys, 130760 bytes
+2026/02/10-13:47:07.946 3dac Compacted 1@1 + 1@2 files => 130760 bytes
+2026/02/10-13:47:07.947 3dac compacted to: files[ 0 1 12 0 0 0 0 ]
+2026/02/10-13:47:07.947 3dac Delete type=2 #2166
+2026/02/10-13:47:07.947 3dac Delete type=2 #2180
+2026/02/10-13:47:23.731 5530 Level-0 table #2194: started
+2026/02/10-13:47:23.754 5530 Level-0 table #2194: 1043835 bytes OK
+2026/02/10-13:47:23.756 5530 Delete type=0 #2177
+2026/02/10-13:47:23.773 3dac Compacting 1@0 + 0@1 files
+2026/02/10-13:47:23.793 3dac Generated table #2195@0: 37587 keys, 606798 bytes
+2026/02/10-13:47:23.797 3dac Generated table #2196@0: 1173 keys, 22281 bytes
+2026/02/10-13:47:23.797 3dac Compacted 1@0 + 0@1 files => 629079 bytes
+2026/02/10-13:47:23.798 3dac compacted to: files[ 0 3 12 0 0 0 0 ]
+2026/02/10-13:47:23.798 3dac Delete type=2 #2194
+2026/02/10-13:47:23.820 3dac Compacting 1@1 + 10@2 files
+2026/02/10-13:47:23.879 3dac Generated table #2197@1: 45282 keys, 2206726 bytes
+2026/02/10-13:47:23.928 3dac Generated table #2198@1: 57860 keys, 2224363 bytes
+2026/02/10-13:47:23.944 3dac Generated table #2199@1: 7387 keys, 2150422 bytes
+2026/02/10-13:47:23.964 3dac Generated table #2200@1: 1868 keys, 2157249 bytes
+2026/02/10-13:47:23.988 3dac Generated table #2201@1: 9073 keys, 2166015 bytes
+2026/02/10-13:47:24.027 3dac Generated table #2202@1: 20700 keys, 2221495 bytes
+2026/02/10-13:47:24.066 3dac Generated table #2203@1: 40235 keys, 2249843 bytes
+2026/02/10-13:47:24.083 3dac Generated table #2204@1: 6831 keys, 2146213 bytes
+2026/02/10-13:47:24.118 3dac Generated table #2205@1: 92719 keys, 2242756 bytes
+2026/02/10-13:47:24.161 3dac Generated table #2206@1: 101043 keys, 2252296 bytes
+2026/02/10-13:47:24.175 3dac Generated table #2207@1: 20850 keys, 467427 bytes
+2026/02/10-13:47:24.175 3dac Compacted 1@1 + 10@2 files => 22484805 bytes
+2026/02/10-13:47:24.175 3dac compacted to: files[ 0 2 13 0 0 0 0 ]
+2026/02/10-13:47:24.175 3dac Delete type=2 #2181
+2026/02/10-13:47:24.175 3dac Delete type=2 #2182
+2026/02/10-13:47:24.175 3dac Delete type=2 #2183
+2026/02/10-13:47:24.175 3dac Delete type=2 #2184
+2026/02/10-13:47:24.175 3dac Delete type=2 #2185
+2026/02/10-13:47:24.176 3dac Delete type=2 #2186
+2026/02/10-13:47:24.176 3dac Delete type=2 #2187
+2026/02/10-13:47:24.176 3dac Delete type=2 #2188
+2026/02/10-13:47:24.176 3dac Delete type=2 #2189
+2026/02/10-13:47:24.176 3dac Delete type=2 #2190
+2026/02/10-13:47:24.176 3dac Delete type=2 #2195
+2026/02/10-13:47:25.068 3dac Compacting 1@1 + 2@2 files
+2026/02/10-13:47:25.089 3dac Generated table #2208@1: 18107 keys, 415129 bytes
+2026/02/10-13:47:25.089 3dac Compacted 1@1 + 2@2 files => 415129 bytes
+2026/02/10-13:47:25.089 3dac compacted to: files[ 0 1 12 0 0 0 0 ]
+2026/02/10-13:47:25.090 3dac Delete type=2 #2191
+2026/02/10-13:47:25.090 3dac Delete type=2 #2192
+2026/02/10-13:47:25.090 3dac Delete type=2 #2196

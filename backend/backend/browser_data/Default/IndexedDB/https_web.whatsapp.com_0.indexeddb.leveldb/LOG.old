@@ -1,24 +1,36 @@
-2026/02/08-10:57:55.682 2978 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
-2026/02/08-10:57:55.683 2978 Recovering log #75
-2026/02/08-10:57:55.688 2978 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/000075.log 
-2026/02/08-10:57:55.991 5b98 Level-0 table #80: started
-2026/02/08-10:57:55.996 5b98 Level-0 table #80: 276136 bytes OK
-2026/02/08-10:57:55.997 5b98 Delete type=0 #75
-2026/02/08-10:57:55.997 5b98 Manual compaction at level-0 from '\x00#\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00$\x00\x00\x00' @ 0 : 0; will stop at (end)
-2026/02/08-10:57:55.998 5b98 Level-0 table #82: started
-2026/02/08-10:57:56.009 5b98 Level-0 table #82: 435 bytes OK
-2026/02/08-10:57:56.010 5b98 Delete type=0 #79
-2026/02/08-10:57:56.010 2978 Manual compaction at level-0 from '\x00$\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00%\x00\x00\x00' @ 0 : 0; will stop at '\x00$\x00\x00\x05' @ 113673 : 0
-2026/02/08-10:57:56.010 2978 Compacting 1@0 + 1@1 files
-2026/02/08-10:57:56.016 2978 Generated table #83@0: 6030 keys, 153181 bytes
-2026/02/08-10:57:56.016 2978 Compacted 1@0 + 1@1 files => 153181 bytes
-2026/02/08-10:57:56.017 2978 compacted to: files[ 0 1 1 0 0 0 0 ]
-2026/02/08-10:57:56.017 2978 Manual compaction at level-0 from '\x00$\x00\x00\x05' @ 113673 : 0 .. '\x00%\x00\x00\x00' @ 0 : 0; will stop at (end)
-2026/02/08-10:57:56.083 7324 Compacting 1@1 + 1@2 files
-2026/02/08-10:57:56.102 7324 Generated table #84@1: 21827 keys, 849923 bytes
-2026/02/08-10:57:56.102 7324 Compacted 1@1 + 1@2 files => 849923 bytes
-2026/02/08-10:57:56.103 7324 compacted to: files[ 0 0 1 0 0 0 0 ]
-2026/02/08-10:57:56.103 7324 Delete type=2 #77
-2026/02/08-10:57:56.104 7324 Delete type=2 #80
-2026/02/08-10:57:56.104 7324 Delete type=2 #82
-2026/02/08-10:57:56.104 7324 Delete type=2 #83
+2026/02/11-16:48:07.405 5828 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/02/11-16:48:07.432 5828 Recovering log #1341
+2026/02/11-16:48:07.507 5828 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/001341.log 
+2026/02/11-16:48:08.463 1c80 Level-0 table #1360: started
+2026/02/11-16:48:08.495 1c80 Level-0 table #1360: 966076 bytes OK
+2026/02/11-16:48:08.496 1c80 Delete type=0 #1341
+2026/02/11-16:48:08.497 1c80 Manual compaction at level-0 from '\x00p\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00q\x00\x00\x00' @ 0 : 0; will stop at '\x00p\x00\x00\x05' @ 4392540 : 1
+2026/02/11-16:48:08.497 1c80 Compacting 1@0 + 1@1 files
+2026/02/11-16:48:08.520 1c80 Generated table #1361@0: 27600 keys, 557364 bytes
+2026/02/11-16:48:08.525 1c80 Generated table #1362@0: 2666 keys, 46976 bytes
+2026/02/11-16:48:08.526 1c80 Compacted 1@0 + 1@1 files => 604340 bytes
+2026/02/11-16:48:08.526 1c80 compacted to: files[ 0 2 15 0 0 0 0 ]
+2026/02/11-16:48:08.526 1c80 Delete type=2 #1360
+2026/02/11-16:48:08.527 1c80 Manual compaction at level-0 from '\x00p\x00\x00\x05' @ 4392540 : 1 .. '\x00q\x00\x00\x00' @ 0 : 0; will stop at (end)
+2026/02/11-16:48:08.656 5828 Compacting 1@1 + 9@2 files
+2026/02/11-16:48:08.777 5828 Generated table #1363@1: 58390 keys, 2227921 bytes
+2026/02/11-16:48:08.850 5828 Generated table #1364@1: 53018 keys, 2215724 bytes
+2026/02/11-16:48:08.893 5828 Generated table #1365@1: 18661 keys, 2169332 bytes
+2026/02/11-16:48:08.933 5828 Generated table #1366@1: 1680 keys, 2149800 bytes
+2026/02/11-16:48:08.983 5828 Generated table #1367@1: 2262 keys, 2143065 bytes
+2026/02/11-16:48:09.058 5828 Generated table #1368@1: 22414 keys, 2260627 bytes
+2026/02/11-16:48:09.141 5828 Generated table #1369@1: 33131 keys, 2186340 bytes
+2026/02/11-16:48:09.197 5828 Generated table #1370@1: 20732 keys, 1830604 bytes
+2026/02/11-16:48:09.197 5828 Compacted 1@1 + 9@2 files => 17183413 bytes
+2026/02/11-16:48:09.198 5828 compacted to: files[ 0 1 14 0 0 0 0 ]
+2026/02/11-16:48:09.198 5828 Delete type=2 #1325
+2026/02/11-16:48:09.199 5828 Delete type=2 #1348
+2026/02/11-16:48:09.199 5828 Delete type=2 #1350
+2026/02/11-16:48:09.199 5828 Delete type=2 #1351
+2026/02/11-16:48:09.199 5828 Delete type=2 #1352
+2026/02/11-16:48:09.199 5828 Delete type=2 #1353
+2026/02/11-16:48:09.199 5828 Delete type=2 #1354
+2026/02/11-16:48:09.199 5828 Delete type=2 #1355
+2026/02/11-16:48:09.199 5828 Delete type=2 #1356
+2026/02/11-16:48:09.199 5828 Delete type=2 #1357
+2026/02/11-16:48:09.199 5828 Delete type=2 #1361

@@ -1,7 +1,6 @@
-
-import os
-import requests
 import json
+import asyncio
+import os
 from typing import TypedDict, Literal, Optional
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import Command
@@ -9,7 +8,7 @@ from langchain_groq import ChatGroq
 from dotenv import load_dotenv
 
 from config import config_manager
-from integrations import whatsapp, email_client, spotify_client
+from integrations import whatsapp, email_client, spotify_client, youtube, notion_sync, linear_task
 
 load_dotenv()
 
@@ -19,7 +18,7 @@ class IntegrationState(TypedDict):
     result: Optional[str]
 
 # Initialize LLM
-llm = ChatGroq(model_name="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
+llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
 
 def extract_params(query: str, schema: dict) -> dict:
     """Helper to extract parameters using LLM"""
@@ -56,8 +55,13 @@ def check_integrations(state: IntegrationState):
         "email": "handle_email",
         "gmail": "handle_email",
         "spotify": "handle_spotify",
-        "music": "handle_spotify",
-        "play": "handle_spotify"
+        "play": "handle_spotify",
+        "youtube": "handle_youtube",
+        "video": "handle_youtube",
+        "notion": "handle_notion",
+        "linear": "handle_linear",
+        "ticket": "handle_linear",
+        "issue": "handle_linear"
     }
     
     goto_node = None
@@ -102,16 +106,30 @@ def handle_whatsapp(state: IntegrationState):
     
     params = extract_params(query, {
         "phone_number": "string (international format with +)",
-        "message": "string"
+        "recipient_name": "string (name of the person)",
+        "message": "string",
+        "image_path": "string (path to image file if requested)"
     })
     
     phone = params.get("phone_number")
+    name = params.get("recipient_name")
     msg = params.get("message")
+    image_path = params.get("image_path")
     
-    if not phone or not msg:
-        return {"result": "I couldn't understand who to message or what to say. Please specify a phone number and message."}
+    # Check if there's a temp image from vision_control
+    if not image_path and os.path.exists("temp_vision.jpg") and ("screenshot" in query.lower() or "image" in query.lower() or "picture" in query.lower()):
+        image_path = os.path.abspath("temp_vision.jpg")
+    
+    if not phone and name:
+        result = asyncio.run(whatsapp.send_whatsapp_to_name(name, msg, image_path=image_path))
+        if "error" in result:
+             return {"result": f"Failed to send WhatsApp browser message: {result['error']}"}
+        return {"result": f"WhatsApp message {'with image ' if image_path else ''}sent to contact '{name}' via browser."}
         
-    result = whatsapp.send_whatsapp_message(phone, msg)
+    if not phone or not msg:
+        return {"result": "I couldn't understand who to message or what to say. Please specify a phone number or contact name and message."}
+        
+    result = whatsapp.send_whatsapp_message(phone, msg) # pywhatkit doesn't easily support images via this simple call without more params
     if "error" in result:
         return {"result": f"Failed to send WhatsApp: {result['error']}"}
         
@@ -142,7 +160,12 @@ def handle_email(state: IntegrationState):
 
 def handle_spotify(state: IntegrationState):
     query = state["query"]
-    clean_query = query.replace("play", "").replace("spotify", "").strip()
+    import re
+    # Remove 'play', 'spotify', 'on spotify' case-insensitively
+    clean_query = re.sub(r'(?i)\bplay\b', '', query)
+    clean_query = re.sub(r'(?i)\bon\b\s+spotify', '', clean_query)
+    clean_query = re.sub(r'(?i)\bspotify\b', '', clean_query)
+    clean_query = clean_query.strip()
     
     if not clean_query:
         return {"result": "What song would you like to play?"}
@@ -151,6 +174,34 @@ def handle_spotify(state: IntegrationState):
     if "error" in res:
          return {"result": f"Spotify Error: {res['error']}"}
     return {"result": res["status"]}
+
+def handle_youtube(state: IntegrationState):
+    query = state["query"]
+    clean_query = query.lower().replace("youtube", "").replace("search", "").replace("play", "").strip()
+    result = youtube.youtube_control.search_and_play(clean_query)
+    return {"result": result}
+
+def handle_notion(state: IntegrationState):
+    query = state["query"]
+    params = extract_params(query, {
+        "title": "string",
+        "content": "string"
+    })
+    title = params.get("title") or "New Note from Jarvis"
+    content = params.get("content") or f"Automatically synced: {query}"
+    result = notion_sync.notion_control.create_page(title, content)
+    return {"result": result}
+
+def handle_linear(state: IntegrationState):
+    query = state["query"]
+    params = extract_params(query, {
+        "title": "string",
+        "description": "string"
+    })
+    title = params.get("title") or f"Task: {query}"
+    desc = params.get("description") or "Auto-generated from Jarvis"
+    result = linear_task.linear_control.create_issue(title, desc)
+    return {"result": result}
 
 def no_integration_active(state: IntegrationState):
     return {"result": "No active integrations found."}
@@ -166,6 +217,9 @@ def build_integration_graph():
     graph.add_node("handle_whatsapp", handle_whatsapp)
     graph.add_node("handle_email", handle_email)
     graph.add_node("handle_spotify", handle_spotify)
+    graph.add_node("handle_youtube", handle_youtube)
+    graph.add_node("handle_notion", handle_notion)
+    graph.add_node("handle_linear", handle_linear)
     graph.add_node("no_integration_active", no_integration_active)
     
     graph.add_edge(START, "check_integrations")
@@ -173,6 +227,9 @@ def build_integration_graph():
     graph.add_edge("handle_whatsapp", END)
     graph.add_edge("handle_email", END)
     graph.add_edge("handle_spotify", END)
+    graph.add_edge("handle_youtube", END)
+    graph.add_edge("handle_notion", END)
+    graph.add_edge("handle_linear", END)
     graph.add_edge("no_integration_active", END)
     
     return graph.compile()

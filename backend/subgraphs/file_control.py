@@ -33,10 +33,19 @@ SPECIAL_FOLDERS = {
     "music": "Music",
 }
 
-def resolve_to_absolute_path(path: str) -> str:
+def resolve_to_absolute_path(path: any) -> str:
     if not path:
         return os.getcwd()
-    path = path.strip().lower()
+    
+    # Handle cases where path might be a list (common LLM extraction quirk)
+    if isinstance(path, list):
+        path = path[0] if len(path) > 0 else "."
+        
+    path = str(path).strip().lower()
+    # Special case for "user's desktop" or similar variations
+    if "desktop" in path:
+        path = "desktop"
+    
     home = Path.home()
 
     if path in SPECIAL_FOLDERS:
@@ -60,6 +69,8 @@ def generate_commands(state: fileOperation):
     You are a file system management agent.
     Convert the user query into a sequence of commands and extract the necessary parameters.
     
+    CRITICAL: If the user query or the 'Previous Progress/Context' contains research findings, data, or a summary, you MUST extract that information and put it in the 'fileContent' field. Do NOT use generic placeholders like 'extracted summary' or 'RESEARCH_DATA'. Use the actual facts and text provided.
+    
     Available commands:
     - create_file
     - read_file
@@ -70,6 +81,8 @@ def generate_commands(state: fileOperation):
     - delete_directory
     - zip_file
     - unzip_file
+    - search_files (search for files by name or content)
+    - backup_files (backup files to a specified location)
     
     User Query: {query}
     
@@ -85,6 +98,7 @@ def generate_commands(state: fileOperation):
     Logic:
     - If user says "create file named test.txt in documents", filePath="documents", fileName="test.txt", workflow=["create_file"]
     - If user says "delete folder logs", folderName="logs", workflow=["delete_directory"]
+    - IMPORTANT: Extract the actual substantive content from the user query/context to put in 'fileContent'. Do not use placeholders.
     
     Example output structure:
     {{
@@ -123,21 +137,20 @@ def generate_commands(state: fileOperation):
     return {"command": []}
 
 
-def router(state: fileOperation)->Command[Literal["create_file","read_file","write_file","update_file","delete_file","create_directory","delete_directory","zip_file","unzip_file","__end__"]]:
-    lt = state.get('command', [])
+def router(state: fileOperation)->Command[Literal["create_file","read_file","write_file","update_file","delete_file","create_directory","delete_directory","zip_file","unzip_file","search_files","backup_files","__end__"]]:
+    lt = state.get('command') or []
     if not lt:
         return Command(goto="__end__")
     
     curr = lt[0]
     remaining = lt[1:]
     
-    # Map 'write_file' if it was missing in original router but likely intended
     if curr in ["create_file", "read_file", "write_file", "update_file", 
                 "delete_file", "create_directory", "delete_directory", 
-                "zip_file", "unzip_file"]:
+                "zip_file", "unzip_file", "search_files", "backup_files"]:
         return Command(goto=curr, update={"command": remaining})
     
-    return Command(goto="__end__") # Handle unknown commands
+    return Command(goto="__end__")
 
 
 def create_file(state: fileOperation):
@@ -327,9 +340,97 @@ def unzip_file(state: fileOperation):
         print(f"Error unzipping: {e}")
     return state
 
+def search_files(state: fileOperation):
+    """Search for files by name or content using grep"""
+    query = state.get('query', '')
+    search_path = state.get('folderPath') or state.get('filePath') or os.getcwd()
+    search_path = resolve_to_absolute_path(search_path)
+    
+    # Extract search term from query
+    import re
+    # Try to find quoted search term
+    quoted_match = re.search(r'["\']([^"\']+ )["\']', query)
+    if quoted_match:
+        search_term = quoted_match.group(1)
+    else:
+        # Use words after 'search', 'find', 'for'
+        words = query.lower().replace('search', '').replace('find', '').replace('for', '').strip()
+        search_term = words.split()[0] if words else ''
+    
+    if not search_term:
+        print("No search term found")
+        return state
+    
+    results = []
+    
+    # Search by filename
+    for root, dirs, files in os.walk(search_path):
+        for file in files:
+            if search_term.lower() in file.lower():
+                results.append(f"File: {os.path.join(root, file)}")
+    
+    # Search by content (grep-like)
+    try:
+        for root, dirs, files in os.walk(search_path):
+            for file in files:
+                if file.endswith(('.py', '.js', '.txt', '.md', '.json', '.yaml', '.yml')):
+                    file_path = os.path.join(root, file)
+                    try:
+                        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                            for line_num, line in enumerate(f, 1):
+                                if search_term.lower() in line.lower():
+                                    results.append(f"{file_path}:{line_num}: {line.strip()[:80]}")
+                                    if len(results) >= 50:  # Limit results
+                                        break
+                    except:
+                        pass
+                if len(results) >= 50:
+                    break
+    except Exception as e:
+        print(f"Content search error: {e}")
+    
+    result_text = f"Found {len(results)} results for '{search_term}':\n" + "\n".join(results[:20])
+    print(result_text)
+    state['result'] = result_text
+    return state
+
+def backup_files(state: fileOperation):
+    """Backup files to a timestamped backup location"""
+    source_path = state.get('filePath') or state.get('folderPath')
+    if not source_path:
+        print("No source path specified for backup")
+        return state
+    
+    source_path = resolve_to_absolute_path(source_path)
+    
+    # Create backup directory
+    import datetime
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup_dir = os.path.join(os.path.expanduser("~"), "Desktop", "JARVIS_Backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    
+    if os.path.isfile(source_path):
+        # Backup single file
+        filename = os.path.basename(source_path)
+        backup_path = os.path.join(backup_dir, f"{filename}.{timestamp}.bak")
+        shutil.copy2(source_path, backup_path)
+        result = f"Backed up file to: {backup_path}"
+    elif os.path.isdir(source_path):
+        # Backup directory
+        dirname = os.path.basename(source_path)
+        backup_path = os.path.join(backup_dir, f"{dirname}_{timestamp}")
+        shutil.copytree(source_path, backup_path)
+        result = f"Backed up directory to: {backup_path}"
+    else:
+        result = f"Path not found: {source_path}"
+    
+    print(result)
+    state['result'] = result
+    return state
+
 
 def review(state: fileOperation)->Command[Literal["router","__end__"]]:
-    lt = state.get('command', [])
+    lt = state.get('command') or []
     if len(lt) > 0:
         return Command(goto="router")
     else:
@@ -352,6 +453,8 @@ def build_file_graph():
     graph.add_node("delete_directory",delete_directory)
     graph.add_node("zip_file",zip_file)
     graph.add_node("unzip_file",unzip_file)
+    graph.add_node("search_files", search_files)
+    graph.add_node("backup_files", backup_files)
     graph.add_node("review",review)
 
     graph.add_edge(START,"generate_commands")
@@ -359,7 +462,7 @@ def build_file_graph():
     
     for node in ["create_file","read_file","write_file","update_file",
                  "delete_file","create_directory","delete_directory",
-                 "zip_file","unzip_file"]:
+                 "zip_file","unzip_file","search_files","backup_files"]:
         graph.add_edge(node, "review")
 
     graph.add_edge("review", END)

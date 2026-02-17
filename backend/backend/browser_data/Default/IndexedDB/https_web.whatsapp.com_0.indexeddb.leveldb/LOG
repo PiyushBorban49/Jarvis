@@ -1,22 +1,35 @@
-2026/02/08-11:00:26.586 1980 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
-2026/02/08-11:00:26.586 1980 Recovering log #81
-2026/02/08-11:00:26.614 1980 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/000081.log 
-2026/02/08-11:00:26.831 65f8 Level-0 table #87: started
-2026/02/08-11:00:26.847 65f8 Level-0 table #87: 1086904 bytes OK
-2026/02/08-11:00:26.848 65f8 Delete type=0 #81
-2026/02/08-11:00:26.849 5e60 Manual compaction at level-0 from '\x00%\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00&\x00\x00\x00' @ 0 : 0; will stop at (end)
-2026/02/08-11:00:26.851 65f8 Level-0 table #89: started
-2026/02/08-11:00:26.861 65f8 Level-0 table #89: 435 bytes OK
-2026/02/08-11:00:26.862 65f8 Delete type=0 #86
-2026/02/08-11:00:26.862 5e60 Manual compaction at level-0 from '\x00&\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00'\x00\x00\x00' @ 0 : 0; will stop at '\x00&\x00\x00\x05' @ 151320 : 0
-2026/02/08-11:00:26.862 5e60 Compacting 1@0 + 1@1 files
-2026/02/08-11:00:26.877 5e60 Generated table #90@0: 22591 keys, 593562 bytes
-2026/02/08-11:00:26.877 5e60 Compacted 1@0 + 1@1 files => 593562 bytes
-2026/02/08-11:00:26.878 5e60 compacted to: files[ 0 1 1 0 0 0 0 ]
-2026/02/08-11:00:26.878 5e60 Delete type=2 #89
-2026/02/08-11:00:26.878 5e60 Manual compaction at level-0 from '\x00&\x00\x00\x05' @ 151320 : 0 .. '\x00'\x00\x00\x00' @ 0 : 0; will stop at (end)
-2026/02/08-11:00:26.965 1980 Compacting 1@1 + 1@2 files
-2026/02/08-11:00:27.045 1980 Generated table #91@1: 25345 keys, 1014769 bytes
-2026/02/08-11:00:27.046 1980 Compacted 1@1 + 1@2 files => 1014769 bytes
-2026/02/08-11:00:27.046 1980 compacted to: files[ 0 0 1 0 0 0 0 ]
-2026/02/08-11:00:27.047 1980 Delete type=2 #87
+2026/02/11-16:51:05.148 35b4 Reusing MANIFEST D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/02/11-16:51:05.149 35b4 Recovering log #1359
+2026/02/11-16:51:05.161 35b4 Reusing old log D:\python\Projects\LangGraph\Jarvis\backend\backend\browser_data\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/001359.log 
+2026/02/11-16:51:06.334 5b58 Level-0 table #1373: started
+2026/02/11-16:51:06.364 5b58 Level-0 table #1373: 604564 bytes OK
+2026/02/11-16:51:06.366 5b58 Delete type=0 #1359
+2026/02/11-16:51:06.367 575c Manual compaction at level-0 from '\x00q\x00\x00\x00' @ 72057594037927935 : 1 .. '\x00r\x00\x00\x00' @ 0 : 0; will stop at '\x00q\x00\x00\x05' @ 4414324 : 1
+2026/02/11-16:51:06.367 575c Compacting 1@0 + 1@1 files
+2026/02/11-16:51:06.393 575c Generated table #1374@0: 13058 keys, 289124 bytes
+2026/02/11-16:51:06.403 575c Generated table #1375@0: 2687 keys, 48879 bytes
+2026/02/11-16:51:06.403 575c Compacted 1@0 + 1@1 files => 338003 bytes
+2026/02/11-16:51:06.404 575c compacted to: files[ 0 2 14 0 0 0 0 ]
+2026/02/11-16:51:06.405 575c Manual compaction at level-0 from '\x00q\x00\x00\x05' @ 4414324 : 1 .. '\x00r\x00\x00\x00' @ 0 : 0; will stop at (end)
+2026/02/11-16:51:06.438 35b4 Compacting 1@1 + 8@2 files
+2026/02/11-16:51:06.486 35b4 Generated table #1376@1: 60175 keys, 2229795 bytes
+2026/02/11-16:51:06.533 35b4 Generated table #1377@1: 52329 keys, 2214843 bytes
+2026/02/11-16:51:06.553 35b4 Generated table #1378@1: 19850 keys, 2172511 bytes
+2026/02/11-16:51:06.566 35b4 Generated table #1379@1: 1662 keys, 2151781 bytes
+2026/02/11-16:51:06.578 35b4 Generated table #1380@1: 2257 keys, 2143158 bytes
+2026/02/11-16:51:06.605 35b4 Generated table #1381@1: 22459 keys, 2252550 bytes
+2026/02/11-16:51:06.630 35b4 Generated table #1382@1: 30283 keys, 2181541 bytes
+2026/02/11-16:51:06.653 35b4 Generated table #1383@1: 23584 keys, 1896031 bytes
+2026/02/11-16:51:06.653 35b4 Compacted 1@1 + 8@2 files => 17242210 bytes
+2026/02/11-16:51:06.653 35b4 compacted to: files[ 0 1 14 0 0 0 0 ]
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1362
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1363
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1364
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1365
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1366
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1367
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1368
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1369
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1370
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1373
+2026/02/11-16:51:06.654 35b4 Delete type=2 #1374

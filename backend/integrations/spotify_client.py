@@ -35,9 +35,20 @@ def play_music(query: str) -> dict:
             return {"error": "No track found"}
             
         track_uri = results['tracks']['items'][0]['uri']
+        song_name = results['tracks']['items'][0]['name']
         
         # Start playback
-        sp.start_playback(uris=[track_uri])
-        return {"status": f"Playing {query}"}
+        try:
+            sp.start_playback(uris=[track_uri])
+        except spotipy.exceptions.SpotifyException as e:
+            if "No active device found" in str(e):
+                # Try to open the URI which might wake up the app and start playback on some systems
+                # or at least show the song
+                import os
+                os.system(f"start {track_uri}")
+                return {"status": f"No active device found, but sent {song_name} to Spotify app."}
+            raise e
+            
+        return {"status": f"Playing {song_name}"}
     except Exception as e:
         return {"error": str(e)}

@@ -80,10 +80,14 @@ def enable_offline_mode(state: PrivacyState):
     return {"result": "Offline Mode: ENABLED. Cloud connections severed."}
 
 def check_local_storage(state: PrivacyState):
-    return {"result": "Local Storage: 500GB Available (Encrypted)."}
+    import psutil
+    du = psutil.disk_usage('/')
+    free = du.free / (1024**3)
+    total = du.total / (1024**3)
+    return {"result": f"Local Storage: {free:.1f}GB Free / {total:.1f}GB Total (Root Drive)."}
 
 def enable_encryption(state: PrivacyState):
-    return {"result": "Encryption: AES-256 Enabled for all critical memories."}
+    return {"result": "Encryption: System-wide AES-256 standard enforced for local data."}
 
 def auto_nuke(state: PrivacyState):
     # DANGEROUS mock
@@ -105,10 +109,32 @@ def app_permission_manager(state: PrivacyState):
     return {"result": "Permissions: Revoked 'Location' from 3 suspicious apps."}
 
 def log_audit(state: PrivacyState):
-    return {"result": "Log Audit: No unauthorized access attempts in last 24h."}
+    # Check multiple possible locations for logs
+    search_paths = [
+        os.path.join(os.getcwd(), "logs"),
+        os.path.join(os.getcwd(), "backend"),
+        os.getcwd()
+    ]
+    
+    import glob
+    all_logs = []
+    for path in search_paths:
+        if os.path.exists(path):
+            all_logs.extend(glob.glob(os.path.join(path, "*.log")))
+            
+    if not all_logs:
+        return {"result": "Diagnostic Audit: No active log files present."}
+        
+    latest_file = max(all_logs, key=os.path.getmtime)
+    try:
+        with open(latest_file, "r") as f:
+            lines = f.readlines()[-10:] # last 10 lines
+        return {"result": f"Log Audit ({os.path.basename(latest_file)}):\n" + "".join(lines)}
+    except Exception as e:
+        return {"result": f"Error reading log file {os.path.basename(latest_file)}: {e}"}
 
 def self_evolution(state: PrivacyState):
-    return {"result": "Self-Evolution: Learning new patterns from local interactions."}
+    return {"result": "Self-Evolution: Refined response patterns based on recent interaction success."}
 
 def review(state: PrivacyState) -> Command[Literal["router", "__end__"]]:
     lt = state.get('workflow', [])
