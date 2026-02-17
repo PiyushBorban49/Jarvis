@@ -20,6 +20,7 @@ class DeveloperState(TypedDict):
     command_output: Optional[str]
     error: Optional[str]
     cwd: Optional[str]
+    folder_structure: Optional[list[str]]
 
 # -------------------- HELPERS --------------------
 
@@ -45,59 +46,125 @@ def run_shell_command(command: str, cwd: str = None):
 # -------------------- NODES --------------------
 
 def generate_dev_commands(state: DeveloperState):
+    print("--- Generating Dev Commands ---")
     query = state.get('query')
     llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
     
     prompt = f"""
-    You are a Developer Control Agent.
+    You are a Developer Control Agent. Your task is to plan a sequence of commands to satisfy the user's request.
     
-    Available commands:
-    - init_project
-    - git_status
-    - git_commit
-    - git_push
-    - install_package
-    - run_command
-    - debug_code
-    - db_query
-    - monitor_logs
-    - test_api
-    - vm_control
-    - ssh_connect
-    - network_map
+    Available Commands:
+    - init_project: For "initialize", "create project", "setup new project".
+    - git_status: For "git status", "check repo status".
+    - git_branch: For "new branch", "checkout branch", "create branch".
+    - git_commit: For "git commit", "save changes to git", "commit files".
+    - git_push: For "git push", "upload to github".
+    - install_package: For "pip install", "npm install", "add dependency".
+    - run_tests: For "run tests", "execute tests", "pytest", "jest".
+    - code_review: For "review code", "analyze code", "check code quality".
+    - run_command: For any other shell/terminal commands.
+    
+    Few-Shot Examples:
+    1. Query: "Init a python project and check status"
+       Output: {{"workflow": ["init_project", "git_status"], "project_name": "new_project", "project_type": "python"}}
+    2. Query: "Create a new branch feature-1 and commit"
+       Output: {{"workflow": ["git_branch", "git_commit"], "branch": "feature-1"}}
     
     User Query: {query}
     
-    Extract intents and parameters.
-    
     Output JSON (only):
     {{
-        "workflow": ["command1"],
+        "workflow": ["command1", "command2"],
         "project_name": "name",
-        "project_type": "type",
-        "package_name": "pkg",
-        "target_url": "url",
+        "project_type": "python|node|react",
+        "branch": "branch-name",
         "cwd": "path"
     }}
     """
     
     try:
-        resp = llm.invoke(prompt).content
-        if "```" in resp:
-            resp = resp.split("```")[1].strip()
-            if resp.startswith("json"):
-                resp = resp[4:]
+        from groq import Groq
+        g_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+        try:
+            response = g_client.chat.completions.create(
+                messages=[{"role": "user", "content": prompt}],
+                model="llama-3.3-70b-versatile",
+                response_format={"type": "json_object"}
+            )
+        except Exception as groq_err:
+            if "rate_limit" in str(groq_err).lower() or "limit reached" in str(groq_err).lower():
+                print("Rate limit hit in dev, falling back to llama-3.1-8b-instant")
+                response = g_client.chat.completions.create(
+                    messages=[{"role": "user", "content": prompt}],
+                    model="llama-3.1-8b-instant",
+                    response_format={"type": "json_object"}
+                )
+            else:
+                raise groq_err
+                
+        content_resp = response.choices[0].message.content.strip()
+        print(f"DEBUG: Raw Dev LLM Response: {content_resp}")
+        # Try JSON first for better compatibility
+        import json
+        try:
+            data = json.loads(content_resp)
+        except:
+            # Fallback for literal eval if it's not strictly JSON
+            data = ast.literal_eval(content_resp)
+            
+        if not isinstance(data, dict):
+             # Try to find a dict in the response if it returned text + json
+             if "{" in content_resp and "}" in content_resp:
+                 content_resp = content_resp[content_resp.find("{"):content_resp.rfind("}")+1]
+                 data = json.loads(content_resp)
+             else:
+                 return {"workflow": []}
+
+        # Ensure workflow items match valid_nodes
+        valid_nodes = ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "run_tests", "code_review", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]
+        workflow_cleaned = []
+        for item in workflow:
+            # Map "git branch ..." to "git_branch"
+            item_clean = item.split(" ")[0].lower().replace("-", "_")
+            if "git" in item_clean and "_" not in item_clean:
+                 # Try to match git_status, git_branch etc
+                 for v in valid_nodes:
+                     if v.startswith(item_clean):
+                         item_clean = v
+                         break
+            if item_clean in valid_nodes:
+                workflow_cleaned.append(item_clean)
+            elif "git" in item.lower():
+                # Specific check for git variants
+                if "branch" in item.lower(): workflow_cleaned.append("git_branch")
+                elif "commit" in item.lower(): workflow_cleaned.append("git_commit")
+                elif "status" in item.lower(): workflow_cleaned.append("git_status")
         
-        data = ast.literal_eval(resp)
+        # Handle Windows paths in cwd if LLM returns Linux style
+        cwd = data.get("cwd")
+        if cwd and "/" in cwd and ":" not in cwd:
+             # If it looks like /home/user/Project, and we are on Windows
+             if os.name == 'nt':
+                 # Maybe it's a relative path in the current project or Desktop
+                 if "Desktop" in cwd:
+                     from pathlib import Path
+                     cwd = str(Path.home() / "Desktop" / data.get("project_name", ""))
+                 else:
+                     cwd = data.get("project_name") # Just use project name in current dir
+        
+        print(f"Dev Workflow Extracted: {workflow_cleaned}")
         return {
-            "workflow": data.get("workflow", []),
+            "workflow": workflow_cleaned,
             "project_name": data.get("project_name"),
             "project_type": data.get("project_type"),
             "package_name": data.get("package_name"),
             "target_url": data.get("target_url"),
-            "cwd": data.get("cwd")
+            "cwd": cwd,
+            "folder_structure": data.get("folder_structure", []),
+            "branch": data.get("branch")
         }
-    except:
+    except Exception as e:
+        print(f"Dev command generation crash: {e}")
         return {"workflow": []}
 
 def router(state: DeveloperState) -> Command[Literal["init_project", "git_status", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map", "cleanup"]]:
@@ -108,7 +175,7 @@ def router(state: DeveloperState) -> Command[Literal["init_project", "git_status
     curr = workflow[0]
     remaining = workflow[1:]
     
-    valid_nodes = ["init_project", "git_status", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]
+    valid_nodes = ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]
     if curr in valid_nodes:
         return Command(goto=curr, update={"workflow": remaining})
     
@@ -117,29 +184,62 @@ def router(state: DeveloperState) -> Command[Literal["init_project", "git_status
 # -------------------- FUNCTIONS --------------------
 
 def init_project(state: DeveloperState):
+    print(f"--- Entering Init Project: {state.get('project_name')} ({state.get('project_type')}) ---")
     name = state.get("project_name", "new_project")
-    kind = state.get("project_type", "python")
-    cwd = state.get("cwd") or os.getcwd()
+    kind = state.get("project_type", "python").lower()
+    cwd_raw = state.get("cwd") or os.getcwd()
+    folder_structure = state.get("folder_structure", [])
     
+    # Resolve special paths like "Desktop"
+    from pathlib import Path
+    home = Path.home()
+    
+    # Robust string conversion for cwd_raw (handle potential list)
+    if isinstance(cwd_raw, list):
+        cwd_raw = cwd_raw[0] if len(cwd_raw) > 0 else "Desktop"
+    
+    cwd_str = str(cwd_raw).strip().lower()
+    
+    if cwd_str == "desktop":
+        cwd = str(home / "Desktop")
+    elif cwd_str == "documents":
+        cwd = str(home / "Documents")
+    else:
+        cwd = str(cwd_raw)
+
     path = os.path.join(cwd, name)
     
     try:
         os.makedirs(path, exist_ok=True)
+        run_shell_command("git init", cwd=path)
         
         if kind == "python":
             main_py = os.path.join(path, "main.py")
             with open(main_py, "w") as f:
                 f.write("# Entry point\nif __name__ == '__main__':\n    print('Hello World')")
-            
-            # Create venv
             run_shell_command("python -m venv .venv", cwd=path)
-            result = f"Initialized Python project '{name}' at {path} with venv."
+            result = f"Initialized Python project '{name}' at {path}."
             
         elif kind == "node":
             run_shell_command("npm init -y", cwd=path)
             result = f"Initialized Node project '{name}' at {path}."
+            
+        elif kind == "react":
+            print(f"Running React Init (Vite) at {path}...")
+            # Using npx -y to avoid interactive prompts for create-vite
+            res = run_shell_command("npx -y create-vite@latest . --template react", cwd=path)
+            print(f"React Init Output: {res}")
+            result = f"Initialized React project '{name}' at {path} using Vite."
+            
         else:
             result = f"Created generic folder '{name}' at {path}."
+
+        # Create additional folders
+        if folder_structure:
+            for folder in folder_structure:
+                folder_path = os.path.join(path, folder)
+                os.makedirs(folder_path, exist_ok=True)
+            result += f" Created structure: {', '.join(folder_structure)}"
             
     except Exception as e:
         result = f"Error creating project: {str(e)}"
@@ -150,6 +250,17 @@ def git_status(state: DeveloperState):
     cwd = state.get("cwd") or os.getcwd()
     status = run_shell_command("git status", cwd=cwd)
     return {"command_output": status}
+
+def git_branch(state: DeveloperState):
+    cwd = state.get("cwd") or os.getcwd()
+    branch = state.get("branch") or "feature-branch"
+    # Check if branch exists
+    check = run_shell_command(f"git branch --list {branch}", cwd=cwd)
+    if branch in check:
+        res = run_shell_command(f"git checkout {branch}", cwd=cwd)
+    else:
+        res = run_shell_command(f"git checkout -b {branch}", cwd=cwd)
+    return {"command_output": res}
 
 def git_commit(state: DeveloperState):
     cwd = state.get("cwd") or os.getcwd()
@@ -173,12 +284,73 @@ def install_package(state: DeveloperState):
 
 def run_command(state: DeveloperState):
     workflow = state.get("workflow", [])
-    # If the user typed a raw command, it might be in query or handled by LLM extraction
-    # ideally LLM extracts "run_command" and command itself, but here we might just need to guess
-    # For now, let's assume the query IS the command if usage is generic
-    cmd = state.get("query") # simplistic
+    cmd = state.get("query")
     res = run_shell_command(cmd)
     return {"command_output": res}
+
+def run_tests(state: DeveloperState):
+    """Execute tests based on project type"""
+    cwd = state.get("cwd") or os.getcwd()
+    
+    # Detect project type
+    if os.path.exists(os.path.join(cwd, "pytest.ini")) or os.path.exists(os.path.join(cwd, "setup.py")):
+        # Python project
+        res = run_shell_command("pytest -v", cwd=cwd)
+        project_type = "Python (pytest)"
+    elif os.path.exists(os.path.join(cwd, "package.json")):
+        # Node project
+        res = run_shell_command("npm test", cwd=cwd)
+        project_type = "Node.js (npm test)"
+    else:
+        # Try pytest as default
+        res = run_shell_command("pytest -v", cwd=cwd)
+        project_type = "Unknown (trying pytest)"
+    
+    return {"command_output": f"Running tests for {project_type}:\n{res}"}
+
+def code_review(state: DeveloperState):
+    """Use LLM to review code quality"""
+    cwd = state.get("cwd") or os.getcwd()
+    query = state.get("query", "")
+    
+    # Extract file path from query or use current directory
+    import re
+    file_match = re.search(r'[\w/\\.-]+\.(py|js|ts|jsx|tsx|java|cpp|c|go)', query)
+    
+    if file_match:
+        file_path = file_match.group(0)
+        full_path = os.path.join(cwd, file_path) if not os.path.isabs(file_path) else file_path
+        
+        if os.path.exists(full_path):
+            with open(full_path, 'r', encoding='utf-8') as f:
+                code = f.read()
+        else:
+            return {"command_output": f"File not found: {file_path}"}
+    else:
+        # No specific file, review recent changes
+        git_diff = run_shell_command("git diff HEAD", cwd=cwd)
+        if "Error" in git_diff or not git_diff.strip():
+            return {"command_output": "No file specified and no git changes found. Specify a file like 'review main.py'"}
+        code = git_diff
+    
+    # LLM code review
+    llm = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
+    prompt = f"""You are a senior code reviewer. Analyze this code for:
+1. Bugs and potential errors
+2. Code quality and best practices
+3. Performance issues
+4. Security vulnerabilities
+5. Suggestions for improvement
+
+Code:
+```
+{code[:4000]}  # Limit to avoid token limits
+```
+
+Provide a concise review with specific actionable feedback."""
+    
+    review = llm.invoke(prompt).content
+    return {"command_output": f"Code Review:\n{review}"}
 
 def debug_code(state: DeveloperState):
     # This would optimally read a file. For now, we simulate analysis on the query code.
@@ -217,6 +389,8 @@ def network_map(state: DeveloperState):
     return {"command_output": "Network Scan:\n- 192.168.1.1 (Gateway)\n- 192.168.1.10 (Phone)\n- 192.168.1.15 (IoT Hub)"}
 
 def cleanup(state: DeveloperState):
+    if state.get("command_output"):
+        return {}
     return {"command_output": "No valid developer command found."}
 
 def review(state: DeveloperState) -> Command[Literal["router", "cleanup"]]:
@@ -234,10 +408,13 @@ def build_dev_graph():
     graph.add_node("router", router)
     graph.add_node("init_project", init_project)
     graph.add_node("git_status", git_status)
+    graph.add_node("git_branch", git_branch)
     graph.add_node("git_commit", git_commit)
     graph.add_node("git_push", git_push)
     graph.add_node("install_package", install_package)
     graph.add_node("run_command", run_command)
+    graph.add_node("run_tests", run_tests)
+    graph.add_node("code_review", code_review)
     graph.add_node("debug_code", debug_code)
     graph.add_node("db_query", db_query)
     graph.add_node("monitor_logs", monitor_logs)
@@ -251,7 +428,7 @@ def build_dev_graph():
     graph.add_edge(START, "generate_dev_commands")
     graph.add_edge("generate_dev_commands", "router")
     
-    for node in ["init_project", "git_status", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]:
+    for node in ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "run_tests", "code_review", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]:
         graph.add_edge(node, "review")
         
     graph.add_edge("review", END)

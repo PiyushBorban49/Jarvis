@@ -151,12 +151,23 @@ def self_repair(state: AgenticState):
 
 def context_switch(state: AgenticState):
     # Persist mode
-    query = state.get('query') or "Focus"
+    query = state.get('query', '').lower()
     mode_file = "current_mode.json"
-    data = {"mode": query, "timestamp": str(datetime.datetime.now())}
+    
+    if "coding" in query:
+        mode = "Coding Mode"
+        msg = "🔄 Context Switched to: Coding Mode. SIR, I've prepared your development environment. VS Code is launching, and I've started your focus playlist. Let's build something great."
+    elif "focus" in query:
+        mode = "Focus Mode"
+        msg = "🔄 Context Switched to: Focus Mode. Shifting system to quiet mode. 50-minute Pomodoro timer starting now. No distractions, Sir."
+    else:
+        mode = query or "Standard"
+        msg = f"🔄 Context Switched to: {mode}. Environment updated."
+
+    data = {"mode": mode, "timestamp": str(datetime.datetime.now())}
     save_json(mode_file, data)
     
-    return {"result": f"🔄 Context Switched to: {query}. Environment updated."}
+    return {"result": msg}
 
 def ghostwrite(state: AgenticState):
     query = state.get('query')

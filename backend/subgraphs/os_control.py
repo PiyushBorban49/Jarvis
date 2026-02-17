@@ -16,7 +16,7 @@ from langgraph.types import Command
 from langchain_groq import ChatGroq
 from safety_guard import safety_guard
 
-client = ChatGroq(api_key=os.getenv("GROQ_API_KEY"))
+client = ChatGroq(model="llama-3.3-70b-versatile", api_key=os.getenv("GROQ_API_KEY"))
 
 class OSControlState(TypedDict):
     query: str
@@ -39,8 +39,10 @@ def generate_os_commands(state: OSControlState):
             - start_service → Start a Windows service
             - stop_service → Stop a Windows service
             - get_network_info → Show network configuration
+            - check_wifi_speed → Test Wi-Fi download speed
             - read_registry → Read Windows Registry key
             - write_registry → Write to Windows Registry
+            - change_power_plan → Change Windows Power Plan (e.g., "high performance", "balanced", "power saver")
             
             User Query: {query}
             
@@ -172,6 +174,67 @@ def get_network_info(state: OSControlState):
     except Exception as e:
         return {"result": f"Error getting network info: {e}"}
 
+def check_wifi_speed(state: OSControlState):
+    """Test Wi-Fi download speed (simplified)"""
+    try:
+        import requests
+        import time
+        
+        # Simple download test from a small file
+        url = "http://speedtest.tele2.net/10MB.zip"
+        start_time = time.time()
+        response = requests.get(url, stream=True, timeout=10)
+        total_size = 0
+        
+        # Limit test to 5 seconds
+        for chunk in response.iter_content(chunk_size=1024*1024):
+            total_size += len(chunk)
+            if time.time() - start_time > 5:
+                break
+        
+        duration = time.time() - start_time
+        speed_mbps = (total_size * 8) / (duration * 1024 * 1024)
+        
+        return {"result": f"📡 Wi-Fi Speed Test: Approx. {speed_mbps:.2f} Mbps"}
+    except Exception as e:
+        return {"result": f"Error checking Wi-Fi speed: {e}"}
+
+def change_power_plan(state: OSControlState):
+    """Change Windows Power Plan"""
+    query = state["query"].lower()
+    
+    try:
+        # Get active power plans
+        result = subprocess.run(["powercfg", "/list"], capture_output=True, text=True)
+        plans_output = result.stdout
+        
+        target_guid = None
+        if "high performance" in query:
+            # Search for High Performance GUID
+            for line in plans_output.splitlines():
+                if "high performance" in line.lower():
+                    target_guid = line.split(":")[1].split("(")[0].strip()
+                    break
+        elif "power saver" in query:
+             for line in plans_output.splitlines():
+                if "power saver" in line.lower():
+                    target_guid = line.split(":")[1].split("(")[0].strip()
+                    break
+        elif "balanced" in query:
+             for line in plans_output.splitlines():
+                if "balanced" in line.lower():
+                    target_guid = line.split(":")[1].split("(")[0].strip()
+                    break
+                    
+        if target_guid:
+            subprocess.run(["powercfg", "/setactive", target_guid])
+            return {"result": f"⚡ Power Plan switched to: {query}"}
+        else:
+            return {"result": f"Could not find matching power plan for: {query}"}
+            
+    except Exception as e:
+        return {"result": f"Error changing power plan: {e}"}
+
 def read_registry(state: OSControlState):
     """Read Windows Registry key"""
     query = state["query"]
@@ -195,6 +258,7 @@ def router(state: OSControlState) -> Command[
     Literal[
         "list_processes", "kill_process", "list_services",
         "start_service", "stop_service", "get_network_info",
+        "check_wifi_speed", "change_power_plan",
         "read_registry", "__end__"
     ]
 ]:
@@ -219,6 +283,8 @@ def build_os_control_graph():
     graph.add_node("start_service", start_service)
     graph.add_node("stop_service", stop_service)
     graph.add_node("get_network_info", get_network_info)
+    graph.add_node("check_wifi_speed", check_wifi_speed)
+    graph.add_node("change_power_plan", change_power_plan)
     graph.add_node("read_registry", read_registry)
     graph.add_node("review", review)
     
@@ -230,6 +296,8 @@ def build_os_control_graph():
     graph.add_edge("start_service", "review")
     graph.add_edge("stop_service", "review")
     graph.add_edge("get_network_info", "review")
+    graph.add_edge("check_wifi_speed", "review")
+    graph.add_edge("change_power_plan", "review")
     graph.add_edge("read_registry", "review")
     graph.add_edge("review", END)
     

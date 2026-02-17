@@ -3,18 +3,8 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.types import Command
 import os
 import ast
-import chromadb
 from langchain_groq import ChatGroq
-from dotenv import load_dotenv
-import uuid
-
-load_dotenv()
-
-# Initialize ChromaDB (Persistent)
-# This will create a folder 'jarvis_memory' in the backend directory
-db_path = os.path.join(os.path.dirname(__file__), "../jarvis_memory")
-client = chromadb.PersistentClient(path=db_path)
-collection = client.get_or_create_collection(name="jarvis_facts")
+from services.memory_service import memory_service
 
 class MemoryState(TypedDict):
     workflow: Optional[list[str]]
@@ -31,18 +21,21 @@ def generate_commands(state: MemoryState):
     
     User Query: {query}
     
-    Available commands:
-    - store_memory: Save a fact about the user (e.g. "I love pizza", "My name is Bob").
-    - retrieve_memory: Search for facts (e.g. "What is my name?", "What do I like?").
+    Determine if the user wants to:
+    - store_memory: Save a new fact/preference
+    - retrieve_memory: Recall something previously stored
+    - search_memory: Search through conversation history
     
-    Rules:
-    1. If the user is stating a fact ("My birthday is in June"), return ["store_memory"].
-    2. If the user is asking about themselves ("When is my birthday?"), return ["retrieve_memory"].
-    3. If neither, return [].
+    Examples:
+    "Remember that I like pizza" → store_memory
+    "What do I like to eat?" → retrieve_memory
+    "When did we talk about the project?" → search_memory
     
-    Output Format (JSON):
+    Return JSON:
     {{
-        "workflow": ["command_name"]
+        "workflow": ["store_memory" or "retrieve_memory" or "search_memory"],
+        "fact": "the thing to remember" (for store),
+        "query": "what to search for" (for retrieve/search)
     }}
     """
     
@@ -59,15 +52,15 @@ def generate_commands(state: MemoryState):
     except:
         return {"workflow": []}
 
-def router(state: MemoryState) -> Command[Literal["store_memory", "retrieve_memory", "__end__"]]:
+def router(state: MemoryState) -> Command[Literal["store_memory", "retrieve_memory", "search_memory", "__end__"]]:
     lt = state.get('workflow', [])
     if not lt:
-        return END
+        return Command(goto=END)
     
     curr = lt[0]
     remaining = lt[1:]
     
-    valid = ["store_memory", "retrieve_memory"]
+    valid = ["store_memory", "retrieve_memory", "search_memory"]
     if curr in valid:
         return Command(goto=curr, update={"workflow": remaining})
     
@@ -82,33 +75,41 @@ def store_memory(state: MemoryState):
     # We store the raw query as the document. 
     # In a real app, we might extract the specific fact first.
     try:
-        collection.add(
-            documents=[query],
-            ids=[str(uuid.uuid4())],
-            metadatas=[{"source": "user_chat"}]
-        )
+        memory_service.store_fact(query)
         return {"result": f"🧠 Memory Stored: I've remembered that."}
     except Exception as e:
         return {"result": f"Error storing memory: {e}"}
 
 def retrieve_memory(state: MemoryState):
-    query = state.get("query")
-    print(f"Retrieving memory for: {query}")
-    try:
-        results = collection.query(
-            query_texts=[query],
-            n_results=3
-        )
-        
-        documents = results['documents'][0]
-        if not documents:
-             return {"result": "I don't recall anything about that."}
-             
-        facts = "\n".join([f"- {doc}" for doc in documents])
-        return {"result": f"🧠 Memory Recall:\n{facts}"}
-        
-    except Exception as e:
-        return {"result": f"Error retrieving memory: {e}"}
+    query = state.get('query', '')
+    
+    # Use semantic search
+    facts = memory_service.retrieve_facts(query, n=5)
+    
+    if not facts:
+        return {"result": "I don't recall anything about that."}
+    
+    result = "Here's what I remember:\n"
+    for i, fact in enumerate(facts, 1):
+        result += f"{i}. {fact}\n"
+    
+    return {"result": result}
+
+def search_memory(state: MemoryState):
+    """Search through conversation history"""
+    query = state.get('query', '')
+    
+    # Search conversation history
+    history = memory_service.search_history(query, n=5)
+    
+    if not history:
+        return {"result": "No relevant conversations found."}
+    
+    result = "Found these relevant conversations:\n"
+    for i, conv in enumerate(history, 1):
+        result += f"{i}. {conv[:150]}...\n\n"
+    
+    return {"result": result}
 
 def review(state: MemoryState) -> Command[Literal["router", "__end__"]]:
     lt = state.get('workflow', [])
@@ -123,6 +124,7 @@ def build_memory_graph():
     graph.add_node("router", router)
     graph.add_node("store_memory", store_memory)
     graph.add_node("retrieve_memory", retrieve_memory)
+    graph.add_node("search_memory", search_memory)
     graph.add_node("review", review)
     
     graph.add_edge(START, "generate_commands")

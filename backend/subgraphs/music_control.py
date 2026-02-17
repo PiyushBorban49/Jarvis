@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 import pyautogui
 import ast
 from langchain_groq import ChatGroq
+from integrations import spotify_client
 
 class Spotify:
     def __init__(self):
@@ -55,19 +56,19 @@ class Spotify:
             return "Error: Spotify client not initialized."
             
         try:
-            # Clean query is now less critical if LLM did its job, but good safety
-            clean_query = query.lower().replace("play", "").strip()
+            # Clean query more robustly: remove 'play', 'on spotify', etc. case-insensitively
+            import re
+            clean_query = re.sub(r'(?i)\bplay\b', '', query)
+            clean_query = re.sub(r'(?i)\bon spotify\b', '', clean_query)
+            clean_query = clean_query.strip()
             
-            result = self.sp.search(q=clean_query, limit=1, type='track')
-            tracks = result['tracks']['items']
-            if not tracks:
-                return f"No song found for: {clean_query}"
+            if not clean_query:
+                return "Error: No song specified in query."
                 
-            target_uri = tracks[0]['uri']
-            song_title = tracks[0]['name']
-            
-            os.system(f"start {target_uri}")
-            return f"Now Playing: {song_title}"
+            res = spotify_client.play_music(clean_query)
+            if "error" in res:
+                return f"Spotify Error: {res['error']}"
+            return res["status"]
         except Exception as e:
             return f"Error: {str(e)}"
 
@@ -103,10 +104,12 @@ def generate_commands(state: EntertainmentState):
     
     User Query: {query}
     
+    IMPORTANT: For 'search_spotify', extract ONLY the song name and artist into the 'topic' field. Remove words like 'play' or 'on spotify'.
+    
     Output Format (JSON):
     {{
         "workflow": ["command1"],
-        "topic": "extracted_topic",
+        "topic": "song_name by artist",
         "genre": "extracted_genre"
     }}
     """

@@ -15,15 +15,13 @@ import ast
 load_dotenv()
 
 class appControl(TypedDict):
-    workflow: Optional[list[Literal[
-        "open_app", "close_app", "restart_app", "focus_app", "type_in_app", "app_screenshot",
-        "system_health", "volume_control", "disk_alert", "clean_downloads", "screen_recording", "kill_task"
-    ]]]
+    workflow: Optional[list[str]]
     appName: Optional[str]
     query: Optional[str]
     content: Optional[str]
     status: Optional[str]
     vol_level: Optional[int]
+    steps_data: Optional[list[dict]] # New: per-step parameters
 
 
 def generate_commands(state: appControl):
@@ -32,7 +30,7 @@ def generate_commands(state: appControl):
     
     prompt = f"""
     You are an automation agent controlling applications on Windows.
-    Your task is to convert the user's query into a sequence of commands.
+    Your task is to convert the user's query into a sequence of commands and extract parameters for EACH step.
     
     Available commands:
     - open_app: Open a specific application.
@@ -50,65 +48,67 @@ def generate_commands(state: appControl):
     
     User Query: {query}
     
-    Rules:
-    1. Return ONLY a python list of strings, e.g., ["open_app", "type_in_app"].
-    2. Extract the application name and assign it to the 'appName' key in your thought process.
-    3. If volume control, extract level (0-100) as 'vol_level'.
+    Output Format (Valid JSON ONLY):
+    {{
+        "workflow": ["command1", "command2"],
+        "steps_data": [
+            {{"appName": "notepad"}},
+            {{"content": "Hello World"}}
+        ]
+    }}
     
-    Output Format:
-    ["command1", "command2"]
+    IMPORTANT: 
+    1. If the query asks for multiple apps or steps, be precise in 'steps_data'.
+    2. 'appName' should be the common name (e.g., 'notepad', 'chrome', 'calc').
     """
     
-    response = llm.invoke(prompt)
-    content_resp = response.content.strip()
-    
-    workflow = []
     try:
+        response = llm.invoke(prompt)
+        content_resp = response.content.strip()
+        
         if "```" in content_resp:
             content_resp = content_resp.split("```")[1]
-            if content_resp.startswith("python"):
+            if content_resp.startswith("json"):
+                content_resp = content_resp[4:]
+            elif content_resp.startswith("python"):
                 content_resp = content_resp[6:]
-        workflow = ast.literal_eval(content_resp.strip())
-        if not isinstance(workflow, list):
-            workflow = []
-    except:
-        print(f"Failed to parse workflow: {content_resp}")
-        workflow = []
-
-    extraction_prompt = f"""
-    Extract the following from query: "{query}"
-    - 'appName': Application name (str) or None
-    - 'content': Text to type (str) or None
-    - 'vol_level': Volume level (int) or None
-    
-    Return a Python dictionary ONLY.
-    Example: {{'appName': 'notepad', 'content': 'hello', 'vol_level': 50}}
-    """
-    extraction_response = llm.invoke(extraction_prompt).content
-    appName = None
-    content_val = None
-    vol_level = None
-    
-    try:
-        if "```" in extraction_response:
-             extraction_response = extraction_response.split("```")[1].strip()
         
-        data = ast.literal_eval(extraction_response)
-        if isinstance(data, dict):
-            appName = data.get('appName')
-            content_val = data.get('content')
-            vol_level = data.get('vol_level')
-    except:
-        pass
+        # Use json.loads to handle JSON correctly
+        import json
+        data = json.loads(content_resp.strip())
+        
+        workflow = data.get("workflow", [])
+        steps_data = data.get("steps_data", [])
+        
+        # Fallback for old queries if steps_data is flat
+        if not steps_data and workflow:
+             steps_data = [data] * len(workflow)
 
-    return {"workflow": workflow, "appName": appName, "content": content_val, "vol_level": vol_level}
+        return {"workflow": workflow, "steps_data": steps_data}
+    except Exception as e:
+        print(f"Failed to parse workflow: {e}")
+        return {"workflow": []}
 
 
 def router(state: appControl) -> Command[Literal["open_app", "close_app", "restart_app", "focus_app", "type_in_app", "app_screenshot", "system_health", "volume_control", "disk_alert", "clean_downloads", "screen_recording", "kill_task", "__end__"]]:
     lt = state.get('workflow', [])
+    if not lt: 
+        return Command(goto="__end__")
+        
     curr_task = lt[0]
     remaining = lt[1:]
-    return Command(goto=curr_task, update={"workflow": remaining})
+    
+    # Update step data
+    steps_data = state.get("steps_data", [])
+    updates = {"workflow": remaining}
+    
+    if steps_data:
+        curr_params = steps_data[0]
+        remaining_params = steps_data[1:]
+        updates["steps_data"] = remaining_params
+        updates.update(curr_params) # Inject current step params into state
+
+    return Command(goto=curr_task, update=updates)
 
 
 def get_running_apps():
@@ -194,14 +194,28 @@ def kill_task(state: appControl):
 def open_app(state: appControl):
     app = state.get('appName')
     if app:
+        # Common mapping
+        mapping = {
+            "notepad": "notepad.exe",
+            "calculator": "calc.exe",
+            "calc": "calc.exe",
+            "edge": "msedge.exe",
+            "chrome": "chrome.exe",
+            "paint": "mspaint.exe"
+        }
+        exe = mapping.get(app.lower(), app)
+        
         try:
+            print(f"Attempting to launch: {exe}")
+            subprocess.Popen(exe, shell=True)
+            time.sleep(1) # Wait for launch
+        except Exception as e:
+            print(f"Fallback to win search for {app}: {e}")
             pyautogui.press('win')
             time.sleep(1)
             pyautogui.write(app)
             time.sleep(1)
             pyautogui.press('enter')
-        except Exception as e:
-            print(f"Error opening app: {e}")
     return state
 
 
