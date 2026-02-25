@@ -1,0 +1,18 @@
+﻿git : Everything 
+up-to-date
+At line:1 char:1
++ git push origin 
+initial-code --force 
+2>&1 | Out-File 
+-FilePath push_l ...
++ ~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo     
+         : NotSpecifi  
+  ed: (Everything up   
+ -to-date:String) [    
+], RemoteException
+    + FullyQualifiedEr 
+   rorId : NativeComm  
+  andError
+ 

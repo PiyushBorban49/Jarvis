@@ -1,0 +1,33 @@
+﻿git : remote: 
+At line:1 char:1
++ git push origin 
+initial-code --force 
+2>&1 | Out-File 
+-FilePath push_v ...
++ ~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo     
+         : NotSpecifi  
+  ed: (remote: :Stri   
+ ng) [], RemoteExce    
+ption
+    + FullyQualifiedEr 
+   rorId : NativeComm  
+  andError
+ 
+remote: Create a pull 
+request for 
+'initial-code' on 
+GitHub by visiting:    
+    
+remote:      https://gi
+thub.com/PiyushBorban49
+/Jarvis/pull/new/initia
+l-code        
+remote: 
+To https://github.com/P
+iyushBorban49/Jarvis.gi
+t
+ * [new branch]      
+initial-code -> 
+initial-code
