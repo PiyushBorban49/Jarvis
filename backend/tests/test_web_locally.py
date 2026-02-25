@@ -7,32 +7,23 @@ from dotenv import load_dotenv
 # Ensure backend is in path
 sys.path.append(os.path.join(os.getcwd(), "backend"))
 
-from subgraphs.web_control import build_web_graph
+from subgraphs.web_control import run_web_agent
 
 load_dotenv()
 
 async def test_web_search():
-    print("Initializing Web Graph...")
-    graph = build_web_graph()
+    print("Initializing Web Agent (browser-use)...")
     
-    state = {
-        "query": "search mechanical keyboard",
-        "workflow": [],
-        "steps_data": [],
-        "context_results": {},
-        "action_history": []
-    }
+    query = "search for mechanical keyboard on google and tell me the top 3 results"
     
-    print("Invoking web graph...")
+    print(f"Running web agent with query: {query}")
     try:
-        result = await graph.ainvoke(state)
-        print("\n--- WEB GRAPH RESULT ---")
-        print(f"Status: {result.get('context_results', {}).get('status')}")
-        if 'error' in result.get('context_results', {}):
-            print(f"Error: {result['context_results']['error']}")
+        result = await run_web_agent(query)
+        print("\n--- WEB AGENT RESULT ---")
+        print(f"Result: {result}")
         print("-----------------------\n")
     except Exception as e:
-        print(f"Error during graph invocation: {e}")
+        print(f"Error during web agent invocation: {e}")
         import traceback
         traceback.print_exc()
 

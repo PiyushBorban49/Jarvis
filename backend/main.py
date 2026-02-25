@@ -7,11 +7,15 @@ import os
 import ast
 import json
 from ability.listen import listen_from_microphone
-from ability.speak import speak_text
+from ability.speak import speak_text, stop_speaking
 from dotenv import load_dotenv
+from services.jarvis_persona import jarvis_persona
+from services.environment_context import environment_context
+from services.meta_cognition import meta_cognition
+from safety_guard import security_protocol
 from subgraphs.app_control import build_app_graph
-from subgraphs.file_control import build_file_graph
-from subgraphs.web_control import build_web_graph
+from subgraphs.file_control import run_file_agent
+from subgraphs.web_control import run_web_agent as run_web_agent_fn
 from subgraphs.music_control import build_music_graph
 from subgraphs.developer_control import build_dev_graph
 from subgraphs.vision_control import build_vision_graph
@@ -84,7 +88,10 @@ def take_user_input(state: JarvisState):
     return {'userQuery': query}
 
 
-def make_command(state: JarvisState):
+async def make_command(state: JarvisState):
+    # Stop any ongoing speech immediately when a new query arrives
+    await stop_speaking()
+    
     query = state.get('userQuery') or ""
     history = state.get('chat_history') or []
     context = state.get('agent_context') or ""
@@ -92,33 +99,36 @@ def make_command(state: JarvisState):
     if not query:
          return {"workflow": []}
 
-    system_prompt = """
-    You are Jarvis, a highly intelligent AI assistant. 
-    Your goal is to solve the user's request by selecting the correct sequence of specialized function calls.
-    
-    Functions available:
-    - app_function: For OS controls, apps, volume, settings.
-    - file_function: For "create file", "write to file", "delete file", "read file", "make folder".
-    - web_function: For any browser-based tasks: "search Google/Amazon", "open website", "extract data from web", "login to site".
-    - music_function: For music, songs, Spotify, playlists, playback controls (play/pause/next).
-    - developer_function: For "init project", "git commands", "pip install", "bash/shell commands".
-    - vision_function: For "look at screen", "analyze image", "webcam".
-    - productivity_function: For "email", "linear", "calendar", "notes".
-    - computer_function: For physical controls: "mouse click", "keyboard type", "press keys". Use this rarely, prefer web_function for websites.
-    - integration_function: For messaging apps like "whatsapp", "slack", "telegram".
-    - alarm_function: For "set alarm", "set timer", "list alarms".
-    - memory_function: For "remember this", "recall info", "search history".
-    - privacy_function: For "audit logs", "incognito mode", "clear history".
-    - conversation_function: ONLY if no other function is needed and you just want to talk.
+    # ── Security Protocol Check ────────────────────────────────────
+    sec_check = security_protocol.challenge_request(query)
+    if not sec_check["is_safe"] and sec_check["threat_level"] and sec_check["threat_level"] >= 10:
+        # CRITICAL threat — block and return security challenge as response
+        print(f"[SECURITY] CRITICAL threat blocked: {query}")
+        return {
+            "workflow": [],
+            "response": sec_check["challenge_message"],
+            "task_plan": ["Security Protocol triggered — request blocked."]
+        }
 
-    Query: Research Mars and save to Mars.txt
-    Output: {"thought": "I need to search for Mars info and then write it to a file.", "workflow": ["web_function", "file_function"]}
+    # ── Meta-Cognition: Internal Monologue ─────────────────────────
+    monologue = meta_cognition.run_internal_monologue(
+        query=query,
+        chat_history=history,
+        agent_context=context,
+        workflow=state.get('workflow') or []
+    )
+    monologue_text = monologue.get("monologue_text", "")
 
-    Query: {query}
-    
-    Return ONLY JSON with "thought" and "workflow".
-    """
+    # ── Build Persona-Enriched System Prompt ───────────────────────
+    system_prompt = jarvis_persona.get_command_prompt(
+        query=query,
+        internal_monologue=monologue_text
+    )
 
+    # If security check returned a WARNING, prepend it as context
+    security_note = ""
+    if sec_check.get("challenge_message"):
+        security_note = f"\n[Security Note]: {sec_check['reason']} — {sec_check['alternative']}"
 
     messages = [{"role": "system", "content": system_prompt}]
     messages.extend(history[-6:])
@@ -126,6 +136,8 @@ def make_command(state: JarvisState):
     user_content = f"Current Query: {query}"
     if context:
         user_content += f"\n\nContext from previous steps:\n{context}"
+    if security_note:
+        user_content += security_note
         
     messages.append({"role": "user", "content": user_content})
 
@@ -157,10 +169,20 @@ def make_command(state: JarvisState):
             content = content[content.find("{"):content.rfind("}")+1]
             
         data = json.loads(content)
-        workflow = data.get("workflow", [])
+        raw_workflow = data.get("workflow", [])
+        workflow = []
+        for item in raw_workflow:
+            if isinstance(item, dict):
+                workflow.append(item.get("function") or item.get("action") or str(item))
+            elif isinstance(item, str):
+                workflow.append(item.split("(")[0].strip())
+                
         thought = data.get("thought", "")
         print(f"Plan: {thought}")
         print(f"Workflow: {workflow}")
+        
+        # Record action for meta-cognition self-correction
+        meta_cognition.record_action_result(success=True, result=thought)
         
         # Update history
         new_history = history + [{"role": "user", "content": query}]
@@ -172,6 +194,7 @@ def make_command(state: JarvisState):
         }
     except Exception as e:
         print(f"Router Error: {e}")
+        meta_cognition.record_action_result(success=False, result=str(e))
         return {"workflow": ["conversation_function"]}
 
 
@@ -245,86 +268,136 @@ def get_contextual_query(state: JarvisState):
 
 def app_function(state: JarvisState):
     print("--- Entering App Control ---")
-    app = build_app_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "App task completed")}
+    try:
+        app = build_app_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "App task processed, Sir."}
+        return {"response": res.get("result", "App task completed")}
+    except Exception as e:
+        return {"response": f"App control encountered an issue, Sir: {e}"}
 
-def file_function(state: JarvisState):
+async def file_function(state: JarvisState):
     print("--- Entering File Control ---")
-    app = build_file_graph()
-    res = app.invoke({'command': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "File task completed")}
+    try:
+        result = await run_file_agent(get_contextual_query(state))
+        if not result:
+            return {"response": "File task processed, Sir."}
+        return {"response": result}
+    except Exception as e:
+        return {"response": f"File control encountered an issue, Sir: {e}"}
 
 async def web_function(state: JarvisState):
     print("--- Entering Web Control ---")
-    app = build_web_graph()
-    res = await app.ainvoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": f"Web task complete. Data extracted: {res.get('context_results', 'No results')}"}
+    try:
+        raw_query = state.get("userQuery") or ""
+        result = await run_web_agent_fn(raw_query)
+        if not result:
+            return {"response": "Web task processed, Sir."}
+        return {"response": result}
+    except Exception as e:
+        return {"response": f"Web control encountered an issue, Sir: {e}"}
 
 def music_function(state: JarvisState):
     print("--- Entering Music Control ---")
-    app = build_music_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "Music task completed")}
+    try:
+        app = build_music_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Music task processed, Sir."}
+        return {"response": res.get("result", "Music task completed")}
+    except Exception as e:
+        return {"response": f"Music control encountered an issue, Sir: {e}"}
 
 def dev_function(state: JarvisState):
     print("--- Entering Dev Control ---")
     try:
         app = build_dev_graph()
         res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Developer task processed, Sir."}
         return {"response": f"Dev output: {res.get('command_output', 'Done')}"}
     except Exception as e:
-        return {"response": f"Dev error: {str(e)}"}
+        return {"response": f"Dev error, Sir: {str(e)}"}
 
 def vision_function(state: JarvisState):
     print("--- Entering Vision Control ---")
-    app = build_vision_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "Vision task completed")}
+    try:
+        app = build_vision_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Vision task processed, Sir."}
+        return {"response": res.get("result", "Vision task completed")}
+    except Exception as e:
+        return {"response": f"Vision control encountered an issue, Sir: {e}"}
 
 def productivity_function(state: JarvisState):
     print("--- Entering Productivity Control ---")
-    app = build_productivity_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "Productivity task completed")}
+    try:
+        app = build_productivity_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Productivity task processed, Sir."}
+        return {"response": res.get("result", "Productivity task completed")}
+    except Exception as e:
+        return {"response": f"Productivity control encountered an issue, Sir: {e}"}
 
 def agentic_function(state: JarvisState):
     print("--- Entering Agentic Core ---")
-    app = build_agentic_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "Agentic task completed")}
+    try:
+        app = build_agentic_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Agentic task processed, Sir."}
+        return {"response": res.get("result", "Agentic task completed")}
+    except Exception as e:
+        return {"response": f"Agentic core encountered an issue, Sir: {e}"}
 
 def privacy_function(state: JarvisState):
     print("--- Entering Privacy Shield ---")
-    app = build_privacy_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "Privacy task completed")}
+    try:
+        app = build_privacy_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Privacy task processed, Sir."}
+        return {"response": res.get("result", "Privacy task completed")}
+    except Exception as e:
+        return {"response": f"Privacy shield encountered an issue, Sir: {e}"}
 
 def computer_function(state: JarvisState):
     print("--- Entering Computer Control ---")
-    app = build_computer_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result") or res.get("last_action", "Computer task completed")}
+    try:
+        app = build_computer_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Computer task processed, Sir."}
+        return {"response": res.get("result") or res.get("last_action", "Computer task completed")}
+    except Exception as e:
+        return {"response": f"Computer control encountered an issue, Sir: {e}"}
 
 def memory_function(state: JarvisState):
     print("--- Entering Memory Mode ---")
-    app = build_memory_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
-    return {"response": res.get("result", "Memory task completed")}
+    try:
+        app = build_memory_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)})
+        if res is None: return {"response": "Memory task processed, Sir."}
+        return {"response": res.get("result", "Memory task completed")}
+    except Exception as e:
+        return {"response": f"Memory mode encountered an issue, Sir: {e}"}
 
 def integration_function(state: JarvisState):
     print("--- Entering Integration Hub ---")
-    from subgraphs.integration_control import build_integration_graph
-    app = build_integration_graph()
-    res = app.invoke({'workflow': [], 'query': get_contextual_query(state)}) 
-    return {"response": res.get("result", "Integration task completed")}
+    try:
+        from subgraphs.integration_control import build_integration_graph
+        app = build_integration_graph()
+        res = app.invoke({'workflow': [], 'query': get_contextual_query(state)}) 
+        if res is None: return {"response": "Integration task processed, Sir."}
+        return {"response": res.get("result", "Integration task completed")}
+    except Exception as e:
+        return {"response": f"Integration hub encountered an issue, Sir: {e}"}
 
 def os_control_function(state: JarvisState):
     print("--- Entering OS Control ---")
-    from subgraphs.os_control import build_os_control_graph
-    app = build_os_control_graph()
-    res = app.invoke({'workflow': [], 'query': state.get('userQuery') or ""})
-    return {"response": res.get("result", "OS control task completed")}
+    try:
+        from subgraphs.os_control import build_os_control_graph
+        app = build_os_control_graph()
+        res = app.invoke({'workflow': [], 'query': state.get('userQuery') or ""})
+        if res is None: return {"response": "OS control task processed, Sir."}
+        return {"response": res.get("result", "OS control task completed")}
+    except Exception as e:
+        return {"response": f"OS control encountered an issue, Sir: {e}"}
 
 def alarm_function(state: JarvisState):
     print("--- Entering Alarm Control ---")
@@ -335,66 +408,100 @@ def alarm_function(state: JarvisState):
 
 
 
-def summary_function(state: JarvisState):
+async def summary_function(state: JarvisState):
     print("--- Generating Final Summary ---")
     query = state.get("userQuery")
     context = state.get("agent_context", "")
     print(f"DEBUG: summary_function context length: {len(context)}")
     
     if not context:
-        return {"response": "I have completed the task, but I have no specific findings to report. How else can I help you?"}
+        response = "The task has been processed, Sir. No specific findings to report. Will there be anything else?"
+        await speak_text(response)
+        return {"response": response}
 
-    prompt = f"""
-    You are Jarvis. You have just completed a complex multi-step task for the user.
-    Original Task: {query}
+    # ── Get environment context for grounded response ──────────────
+    env_ctx = environment_context.get_context_string()
+
+    # ── Build persona-enriched summary prompt ──────────────────────
+    summary_prompt = jarvis_persona.get_summary_prompt(
+        query=query,
+        context=context,
+        environment_context=env_ctx
+    )
+
+    # ── Generate anticipatory follow-up ────────────────────────────
+    anticipatory = jarvis_persona.generate_anticipatory_suffix(
+        task_type="summary",
+        context=context
+    )
     
-    Execution History/Context:
-    {context}
-    
-    Provide a professional, concise, and helpful final summary of everything you've done. 
-    If you successfully completed the task, report the outcomes clearly (e.g., items added to cart, messages sent, reminders set).
-    If any part failed, explain why and what the current status is.
-    Speak in your characteristic Jarvis style.
-    """
+    full_prompt = summary_prompt
+    if anticipatory:
+        full_prompt += f"\n\nAfter your summary, naturally suggest this follow-up: {anticipatory}"
+
+    # ── Sandbox Evolution: check for capability gaps ───────────────
+    try:
+        from services.sandbox_evolution import sandbox_evolution
+        gap = sandbox_evolution.detect_capability_gap(query, context)
+        if gap and gap.get("jarvis_message"):
+            full_prompt += f"\n\nAlso mention: {gap['jarvis_message']}"
+    except Exception:
+        pass
     
     try:
         try:
              response = client.chat.completions.create(
                 model="llama-3.3-70b-versatile",
-                messages=[{"role": "system", "content": "You are Jarvis, a professional and highly capable AI assistant."},
-                        {"role": "user", "content": prompt}]
+                messages=[{"role": "system", "content": jarvis_persona.get_system_prompt(environment_context=env_ctx)},
+                        {"role": "user", "content": full_prompt}]
             ).choices[0].message.content
         except Exception as groq_err:
              if "rate_limit" in str(groq_err).lower() or "limit reached" in str(groq_err).lower():
                  print("DEBUG: Summary function rate limit, using fallback model.")
                  response = client.chat.completions.create(
                     model="llama-3.1-8b-instant",
-                    messages=[{"role": "system", "content": "You are Jarvis, a professional and highly capable AI assistant."},
-                            {"role": "user", "content": prompt}]
+                    messages=[{"role": "system", "content": jarvis_persona.get_system_prompt(environment_context=env_ctx)},
+                            {"role": "user", "content": full_prompt}]
                 ).choices[0].message.content
              else:
                  raise groq_err
         
         print(f"DEBUG: Generated summary: {response[:50]}...")
         if not response:
-            response = "I have finished processing your request, but I was unable to generate a summary. Please let me know if you need anything else."
+            response = "Task processed, Sir, though I was unable to generate a detailed summary. Shall I try again?"
+        
+        # ── Speak the response aloud ──────────────────────────────
+        await speak_text(response)
             
         return {"response": response}
     except Exception as e:
         print(f"DEBUG: Summary production error: {e}")
-        return {"response": f"Task completed, but I encountered an error generating the final summary: {e}"}
+        error_response = f"Task completed, Sir, but I encountered a complication generating the summary: {e}"
+        await speak_text(error_response)
+        return {"response": error_response}
 
-def conversation_function(state: JarvisState):
+async def conversation_function(state: JarvisState):
     print("--- Entering Conversation Mode ---")
     query = state.get("userQuery")
     history = state.get("chat_history", [])
+
+    # ── Environment context for grounded conversation ──────────────
+    env_ctx = environment_context.get_context_string()
+
+    # ── Meta-cognition for conversational awareness ────────────────
+    monologue = meta_cognition.run_internal_monologue(
+        query=query,
+        chat_history=history
+    )
+    monologue_text = monologue.get("monologue_text", "")
+
+    # ── Build persona conversation prompt ──────────────────────────
+    system_prompt = jarvis_persona.get_conversation_prompt(
+        environment_context=env_ctx,
+        internal_monologue=monologue_text
+    )
     
-    messages = [
-        {
-            "role": "system",
-            "content": "You are Jarvis, a helpful AI assistant. Engage in natural, concise conversation with the user."
-        }
-    ]
+    messages = [{"role": "system", "content": system_prompt}]
     messages.extend(history[-10:])
     messages.append({"role": "user", "content": query})
     
@@ -403,9 +510,15 @@ def conversation_function(state: JarvisState):
             model="llama-3.3-70b-versatile",
             messages=messages
         ).choices[0].message.content
+        
+        # ── Speak the response aloud ──────────────────────────────
+        await speak_text(response)
+        
         return {"response": response}
     except Exception as e:
-        return {"response": f"Error in conversation: {e}"}
+        error_response = f"I seem to have encountered a processing anomaly, Sir: {e}"
+        await speak_text(error_response)
+        return {"response": error_response}
 
 
 def mainGraph():

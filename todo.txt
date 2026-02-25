@@ -1,4 +1,0 @@
-
-[ ] Added 'Buy milk' and 'Schedule dentist' to todo list. Pending high-priority tasks: [list of tasks]
-[ ] Added 'Buy milk' and 'Schedule dentist' to todo list. Pending high-priority tasks: [list of tasks]
-[ ] Pending high-priority tasks: Buy milk, Schedule dentist

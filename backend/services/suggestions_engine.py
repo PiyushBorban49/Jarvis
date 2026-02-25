@@ -11,7 +11,7 @@ class SmartSuggestionsEngine:
         self.db = SessionLocal()
     
     def get_contextual_suggestions(self, user_id: str, current_context: str) -> List[str]:
-        """Get smart suggestions based on context"""
+        """Get smart suggestions based on context — with anticipatory logic."""
         suggestions = []
         
         # Time-based suggestions
@@ -23,24 +23,86 @@ class SmartSuggestionsEngine:
         else:
             suggestions.extend(self._get_evening_suggestions(user_id))
         
-        # Context-based suggestions
-        if "email" in current_context.lower():
+        # ── Anticipatory Logic ───────────────────────────────────
+        ctx = current_context.lower()
+        
+        if "email" in ctx:
             suggestions.append("Check for unread emails")
             suggestions.append("Draft a follow-up email")
+            suggestions.append("Schedule a reminder for pending replies")
         
-        if "meeting" in current_context.lower():
+        if "meeting" in ctx or "summary" in ctx:
             suggestions.append("Check calendar for conflicts")
             suggestions.append("Prepare meeting agenda")
+            suggestions.append("Extract action items and assign owners")
+            suggestions.append("Cross-reference with upcoming deadlines")
         
-        if "code" in current_context.lower() or "project" in current_context.lower():
+        if "code" in ctx or "project" in ctx or "git" in ctx:
             suggestions.append("Review recent commits")
             suggestions.append("Check open pull requests")
+            suggestions.append("Run test suite for verification")
+            suggestions.append("Commit and push current changes")
+        
+        if "research" in ctx or "search" in ctx:
+            suggestions.append("Save findings to a report file")
+            suggestions.append("Create a condensed briefing")
+        
+        if "file" in ctx or "document" in ctx:
+            suggestions.append("Create a backup of the file")
+            suggestions.append("Verify file contents")
         
         # History-based suggestions
         recent_tasks = self._get_recent_patterns(user_id)
         suggestions.extend(recent_tasks[:2])
         
-        return list(set(suggestions))[:5]  # Return top 5 unique
+        return list(set(suggestions))[:6]  # Return top 6 unique
+    
+    def generate_anticipatory_actions(self, task_type: str, task_result: str = "") -> List[str]:
+        """Generate proactive follow-up actions based on completed task type."""
+        actions = {
+            "meeting_summary": [
+                "Cross-reference action items with your calendar",
+                "Send summary to meeting attendees",
+                "Create follow-up reminders for action items"
+            ],
+            "email": [
+                "Draft a follow-up email",
+                "Schedule a reminder to check for replies",
+                "Add any deadlines to your calendar"
+            ],
+            "web_research": [
+                "Save findings to a file",
+                "Create a condensed briefing",
+                "Share results via email or messaging"
+            ],
+            "code": [
+                "Commit changes to git",
+                "Run the test suite",
+                "Create a pull request"
+            ],
+            "file_operation": [
+                "Verify file contents",
+                "Create a backup",
+                "Share the file if needed"
+            ],
+        }
+        
+        # Detect type from result context
+        result_lower = (task_result or "").lower()
+        detected_type = task_type
+        
+        if "meeting" in result_lower or "summary" in result_lower:
+            detected_type = "meeting_summary"
+        elif "email" in result_lower or "mail" in result_lower:
+            detected_type = "email"
+        elif "search" in result_lower or "research" in result_lower:
+            detected_type = "web_research"
+        elif "code" in result_lower or "git" in result_lower:
+            detected_type = "code"
+        elif "file" in result_lower or "save" in result_lower:
+            detected_type = "file_operation"
+        
+        return actions.get(detected_type, ["Review completed task", "Archive results"])
     
     def _get_morning_suggestions(self, user_id: str) -> List[str]:
         """Morning routine suggestions"""

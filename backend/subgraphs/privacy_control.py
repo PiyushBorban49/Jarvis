@@ -61,7 +61,7 @@ def router(state: PrivacyState) -> Command[Literal[
 ]]:
     lt = state.get('workflow', [])
     if not lt:
-        return END
+        return Command(goto=END)
     
     curr = lt[0]
     remaining = lt[1:]
