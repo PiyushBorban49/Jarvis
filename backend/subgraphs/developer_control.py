@@ -21,6 +21,7 @@ class DeveloperState(TypedDict):
     error: Optional[str]
     cwd: Optional[str]
     folder_structure: Optional[list[str]]
+    mission_text: Optional[str]
 
 # -------------------- HELPERS --------------------
 
@@ -54,7 +55,7 @@ def generate_dev_commands(state: DeveloperState):
     You are a Developer Control Agent. Your task is to plan a sequence of commands to satisfy the user's request.
     
     Available Commands:
-    - init_project: For "initialize", "create project", "setup new project".
+    - init_project: For "initialize", "create project", "setup new project", "build me a...", "develop...".
     - git_status: For "git status", "check repo status".
     - git_branch: For "new branch", "checkout branch", "create branch".
     - git_commit: For "git commit", "save changes to git", "commit files".
@@ -63,12 +64,24 @@ def generate_dev_commands(state: DeveloperState):
     - run_tests: For "run tests", "execute tests", "pytest", "jest".
     - code_review: For "review code", "analyze code", "check code quality".
     - run_command: For any other shell/terminal commands.
+    - launch_antigravity: Opens the project in Antigravity AI coding agent with a mission.
+    
+    CRITICAL RULES:
+    1. When user asks to "build", "create", "develop", or "make" a project/app/tool, ALWAYS use:
+       workflow: ["init_project", "launch_antigravity"]
+    2. The mission_text MUST contain a detailed, comprehensive description of what to build.
+       Include features, tech stack preferences, UI requirements, and all details the user mentioned.
+       This mission_text will be written to a mission.md file that the Antigravity agent reads.
+    3. project_name should be a clean folder-safe name (lowercase, hyphens ok, no spaces).
+    4. project_type should be "python", "node", or "react" depending on context.
     
     Few-Shot Examples:
-    1. Query: "Init a python project and check status"
-       Output: {{"workflow": ["init_project", "git_status"], "project_name": "new_project", "project_type": "python"}}
-    2. Query: "Create a new branch feature-1 and commit"
-       Output: {{"workflow": ["git_branch", "git_commit"], "branch": "feature-1"}}
+    1. Query: "Build me a todo app in React"
+       Output: {{"workflow": ["init_project", "launch_antigravity"], "project_name": "todo-app", "project_type": "react", "mission_text": "Build a modern Todo App using React with the following features:\n- Add, edit, delete, and mark tasks as complete\n- Filter by all/active/completed\n- Clean, modern UI with smooth animations\n- Local storage persistence\n- Responsive design"}}
+    2. Query: "Create a python CLI tool for file organization"
+       Output: {{"workflow": ["init_project", "launch_antigravity"], "project_name": "file-organizer", "project_type": "python", "mission_text": "Build a Python CLI tool for organizing files in directories:\n- Scan a directory and sort files by extension into categorized folders\n- Support custom rules via config file\n- Provide dry-run mode\n- Display progress and summary after organizing"}}
+    3. Query: "Check git status"
+       Output: {{"workflow": ["git_status"]}}
     
     User Query: {query}
     
@@ -78,7 +91,8 @@ def generate_dev_commands(state: DeveloperState):
         "project_name": "name",
         "project_type": "python|node|react",
         "branch": "branch-name",
-        "cwd": "path"
+        "cwd": "path",
+        "mission_text": "detailed requirements for what to build"
     }}
     """
     
@@ -121,8 +135,9 @@ def generate_dev_commands(state: DeveloperState):
                  return {"workflow": []}
 
         # Ensure workflow items match valid_nodes
-        valid_nodes = ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "run_tests", "code_review", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]
+        valid_nodes = ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "run_tests", "code_review", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map", "launch_antigravity"]
         workflow_cleaned = []
+        workflow = data.get("workflow", [])
         for item in workflow:
             # Map "git branch ..." to "git_branch"
             item_clean = item.split(" ")[0].lower().replace("-", "_")
@@ -139,6 +154,8 @@ def generate_dev_commands(state: DeveloperState):
                 if "branch" in item.lower(): workflow_cleaned.append("git_branch")
                 elif "commit" in item.lower(): workflow_cleaned.append("git_commit")
                 elif "status" in item.lower(): workflow_cleaned.append("git_status")
+            elif "antigravity" in item.lower():
+                workflow_cleaned.append("launch_antigravity")
         
         # Handle Windows paths in cwd if LLM returns Linux style
         cwd = data.get("cwd")
@@ -161,13 +178,14 @@ def generate_dev_commands(state: DeveloperState):
             "target_url": data.get("target_url"),
             "cwd": cwd,
             "folder_structure": data.get("folder_structure", []),
-            "branch": data.get("branch")
+            "branch": data.get("branch"),
+            "mission_text": data.get("mission_text")
         }
     except Exception as e:
         print(f"Dev command generation crash: {e}")
         return {"workflow": []}
 
-def router(state: DeveloperState) -> Command[Literal["init_project", "git_status", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map", "cleanup"]]:
+def router(state: DeveloperState) -> Command[Literal["init_project", "git_status", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map", "launch_antigravity", "cleanup"]]:
     workflow = state.get("workflow", [])
     if not workflow:
         return Command(goto="cleanup")
@@ -175,7 +193,7 @@ def router(state: DeveloperState) -> Command[Literal["init_project", "git_status
     curr = workflow[0]
     remaining = workflow[1:]
     
-    valid_nodes = ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]
+    valid_nodes = ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map", "launch_antigravity"]
     if curr in valid_nodes:
         return Command(goto=curr, update={"workflow": remaining})
     
@@ -187,52 +205,60 @@ def init_project(state: DeveloperState):
     print(f"--- Entering Init Project: {state.get('project_name')} ({state.get('project_type')}) ---")
     name = state.get("project_name", "new_project")
     kind = state.get("project_type", "python").lower()
-    cwd_raw = state.get("cwd") or os.getcwd()
+    mission = state.get("mission_text", "")
     folder_structure = state.get("folder_structure", [])
     
-    # Resolve special paths like "Desktop"
     from pathlib import Path
     home = Path.home()
     
-    # Robust string conversion for cwd_raw (handle potential list)
-    if isinstance(cwd_raw, list):
-        cwd_raw = cwd_raw[0] if len(cwd_raw) > 0 else "Desktop"
-    
-    cwd_str = str(cwd_raw).strip().lower()
-    
-    if cwd_str == "desktop":
-        cwd = str(home / "Desktop")
-    elif cwd_str == "documents":
-        cwd = str(home / "Documents")
-    else:
-        cwd = str(cwd_raw)
-
-    path = os.path.join(cwd, name)
+    # Always create projects on Desktop
+    desktop = str(home / "Desktop")
+    path = os.path.join(desktop, name)
     
     try:
-        os.makedirs(path, exist_ok=True)
-        run_shell_command("git init", cwd=path)
-        
-        if kind == "python":
+        if kind == "react":
+            # If the directory exists and has files (e.g. from file_function), clear it so Vite doesn't prompt for overwrite
+            import shutil
+            if os.path.exists(path) and os.listdir(path):
+                print(f"Clearing existing directory {path} to avoid Vite overwrite prompts.")
+                try:
+                    shutil.rmtree(path)
+                except Exception:
+                    pass
+            print(f"Running React Init (Vite) at {path}...")
+            res = run_shell_command(f"npx -y create-vite@latest {name} --template react", cwd=desktop)
+            print(f"React Init Output: {res}")
+            result = f"Initialized React project '{name}' at {path} using Vite."
+            os.makedirs(path, exist_ok=True)
+        elif kind == "node":
+            os.makedirs(path, exist_ok=True)
+            run_shell_command("npm init -y", cwd=path)
+            result = f"Initialized Node project '{name}' at {path}."
+        elif kind == "python":
+            os.makedirs(path, exist_ok=True)
             main_py = os.path.join(path, "main.py")
             with open(main_py, "w") as f:
                 f.write("# Entry point\nif __name__ == '__main__':\n    print('Hello World')")
             run_shell_command("python -m venv .venv", cwd=path)
             result = f"Initialized Python project '{name}' at {path}."
-            
-        elif kind == "node":
-            run_shell_command("npm init -y", cwd=path)
-            result = f"Initialized Node project '{name}' at {path}."
-            
-        elif kind == "react":
-            print(f"Running React Init (Vite) at {path}...")
-            # Using npx -y to avoid interactive prompts for create-vite
-            res = run_shell_command("npx -y create-vite@latest . --template react", cwd=path)
-            print(f"React Init Output: {res}")
-            result = f"Initialized React project '{name}' at {path} using Vite."
-            
         else:
+            os.makedirs(path, exist_ok=True)
             result = f"Created generic folder '{name}' at {path}."
+
+        run_shell_command("git init", cwd=path)
+        
+        # ── Write mission.md with the full project requirements ──────
+        if mission:
+            mission_path = os.path.join(path, "mission.md")
+            with open(mission_path, "w", encoding="utf-8") as f:
+                f.write(f"# Project Mission: {name}\n\n")
+                f.write(f"## Requirements\n\n{mission}\n\n")
+                f.write(f"## Project Type\n\n{kind}\n\n")
+                f.write(f"## Instructions\n\n")
+                f.write(f"Implement all the requirements listed above.\n")
+                f.write(f"Follow best practices for {kind} development.\n")
+                f.write(f"Create a clean, well-structured codebase.\n")
+            print(f"Created mission.md at {mission_path}")
 
         # Create additional folders
         if folder_structure:
@@ -240,11 +266,14 @@ def init_project(state: DeveloperState):
                 folder_path = os.path.join(path, folder)
                 os.makedirs(folder_path, exist_ok=True)
             result += f" Created structure: {', '.join(folder_structure)}"
+        
+        # Store the resolved cwd so launch_antigravity knows where to open
+        return {"command_output": result, "cwd": path}
             
     except Exception as e:
         result = f"Error creating project: {str(e)}"
         
-    return {"command_output": result}
+    return {"command_output": result, "cwd": path}
 
 def git_status(state: DeveloperState):
     cwd = state.get("cwd") or os.getcwd()
@@ -388,6 +417,51 @@ def ssh_connect(state: DeveloperState):
 def network_map(state: DeveloperState):
     return {"command_output": "Network Scan:\n- 192.168.1.1 (Gateway)\n- 192.168.1.10 (Phone)\n- 192.168.1.15 (IoT Hub)"}
 
+def launch_antigravity(state: DeveloperState):
+    """Open Antigravity AI agent in the project folder with mission.md"""
+    cwd = state.get("cwd", os.getcwd())
+    mission = state.get("mission_text")
+    project_name = state.get("project_name", "project")
+    
+    # Resolve Desktop path if cwd is not absolute
+    from pathlib import Path
+    if not os.path.isabs(cwd):
+        cwd = str(Path.home() / "Desktop" / project_name)
+    
+    try:
+        # Ensure project directory exists
+        os.makedirs(cwd, exist_ok=True)
+            
+        # Write mission.md if not already created (by init_project)
+        mission_path = os.path.join(cwd, "mission.md")
+        if mission and not os.path.exists(mission_path):
+            with open(mission_path, "w", encoding="utf-8") as f:
+                f.write(f"# Project Mission: {project_name}\n\n")
+                f.write(f"## Requirements\n\n{mission}\n\n")
+                f.write(f"## Instructions\n\n")
+                f.write(f"Implement all the requirements listed above.\n")
+            print(f"Created mission.md at {mission_path}")
+        
+        # Launch Antigravity with the correct CLI command
+        # antigravity chat -n -m agent "Read mission.md and implement everything in it"
+        antigravity_prompt = "Read the mission.md file in this project. It contains the full project requirements. Implement everything described in it step by step."
+        
+        # Use Start-Process to pop open a new visible PowerShell window running Antigravity
+        ps_cmd = (
+            f"Start-Process -FilePath 'powershell' "
+            f"-ArgumentList '-NoExit', '-Command', \"antigravity chat -n -m agent '{antigravity_prompt}'\" "
+            f"-WorkingDirectory '{cwd}'"
+        )
+        
+        print(f"Launching Antigravity in {cwd}")
+        print(f"PS Command: {ps_cmd}")
+        subprocess.Popen(["powershell", "-c", ps_cmd], cwd=cwd)
+        
+        return {"command_output": f"Launched Antigravity Agent in {cwd} with mission.md. The AI agent is now building the project."}
+            
+    except Exception as e:
+        return {"command_output": f"Failed to launch Antigravity: {str(e)}"}
+
 def cleanup(state: DeveloperState):
     if state.get("command_output"):
         return {}
@@ -422,13 +496,14 @@ def build_dev_graph():
     graph.add_node("vm_control", vm_control)
     graph.add_node("ssh_connect", ssh_connect)
     graph.add_node("network_map", network_map)
+    graph.add_node("launch_antigravity", launch_antigravity)
     graph.add_node("cleanup", cleanup)
     graph.add_node("review", review)
     
     graph.add_edge(START, "generate_dev_commands")
     graph.add_edge("generate_dev_commands", "router")
     
-    for node in ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "run_tests", "code_review", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map"]:
+    for node in ["init_project", "git_status", "git_branch", "git_commit", "git_push", "install_package", "run_command", "run_tests", "code_review", "debug_code", "db_query", "monitor_logs", "test_api", "vm_control", "ssh_connect", "network_map", "launch_antigravity"]:
         graph.add_edge(node, "review")
         
     graph.add_edge("review", END)

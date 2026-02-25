@@ -47,6 +47,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Sentinel service failed: {e}")
     
+    # Initialize environment context (weather cache)
+    try:
+        from services.environment_context import environment_context
+        environment_context.start_cache_refresh(interval=1800)
+        logger.info("Environment context initialized")
+    except Exception as e:
+        logger.error(f"Environment context init failed: {e}")
+    
     logger.info("✅ JARVIS API ready!")
     
     yield

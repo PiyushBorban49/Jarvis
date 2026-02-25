@@ -34,3 +34,17 @@ frontend/src-tauri/binaries/
 # Google secrets
 client_secret_*.json
 backend/subgraphs/client_secret_*.json
+
+# Data
+backend/browser_data/
+backend/data/
+
+# Nodes
+node_modules/
+app/node_modules/
+
+# Secrets (Added during push)
+backend/credentials.json
+backend/data/*.pickle
+test_oauth.py
+*.pickle

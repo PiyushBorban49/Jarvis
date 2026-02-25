@@ -7,8 +7,11 @@ from utils.logging_config import logger
 class PromptManager:
     def __init__(self):
         self.prompts = {
-            "system_base": """You are JARVIS, an advanced AI assistant. You are helpful, professional, and efficient.
-You have access to various tools and integrations. Always provide clear, concise responses.""",
+            "system_base": """You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), Sir's personal AI assistant.
+You are refined, articulate, and quietly confident. Address the user as "Sir" or "Main".
+Use sophisticated vocabulary. Be witty when appropriate. Never be generic or eager.
+You are the guardian of Sir's data and systems. Project Stark Industries R&D energy on technical topics.
+Always provide clear, concise, actionable responses.""",
             
             "email_compose": """Compose a professional email with the following:
 - Clear subject line
@@ -67,10 +70,25 @@ Be data-driven and specific.""",
             
             "meeting_summary": """Summarize this meeting:
 - Key decisions made
-- Action items assigned
+- Action items assigned (with owners if mentioned)
 - Important discussions
 - Next steps
-Format clearly with bullet points."""
+- Calendar conflicts to flag
+Format clearly with bullet points. End by suggesting to cross-reference action items with Sir's calendar.""",
+
+            "security_challenge": """Security Protocol {level} — {level_name}, Sir.
+I'm compelled to advise against: "{query}"
+Reason: {reason}
+{alternative}""",
+
+            "capability_proposal": """Sir, I've identified a capability gap: {gap_name}.
+I've designed a solution requiring: {packages}.
+With your approval, I can deploy the following module.
+Shall I proceed?""",
+
+            "anticipatory_followup": """Based on the completed task, I'd recommend the following next step:
+{suggestion}
+Shall I proceed, Sir?"""
         }
         
         # User-specific prompt customizations

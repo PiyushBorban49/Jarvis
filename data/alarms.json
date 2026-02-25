@@ -4,5 +4,17 @@
         "time": "7:00 AM",
         "label": "Gym",
         "created_at": 1770895269.0356874
+    },
+    {
+        "type": "timer",
+        "duration": "25 minutes",
+        "label": "Pomodoro Session",
+        "created_at": 1771345883.004611
+    },
+    {
+        "type": "alarm",
+        "time": "7:00 AM",
+        "label": "Morning Meeting Reminder",
+        "created_at": 1771345897.5802758
     }
 ]
